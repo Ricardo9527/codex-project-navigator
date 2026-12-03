@@ -1,25 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {hasRspackRuntime,openDesktopWebview} from './desktop-webview.mjs';
 test('source reveal adapter matches installed transcript registry and focus exports',async t=>{
- let archive;try{archive=await readFile(process.env.CODEX_DESKTOP_ASAR||'/Applications/ChatGPT.app/Contents/Resources/app.asar');}catch(e){if(e.code==='ENOENT'){t.skip('no installed desktop bundle');return;}throw e;}
- const size=archive.readUInt32LE(4),jsonSize=archive.readUInt32LE(12),assets=JSON.parse(archive.subarray(16,16+jsonSize).toString()).files.webview.files.assets.files;
- if(assets['348410.46c6a64506.js']||assets['348410.fcfef000d0.js']||assets['348410.1a97dde15f.js']||assets['348410.374a9b8f98.js']||assets['348410.35ea11b6a0.js']||assets['348410.f0081c7d18.js'])return t.skip('covered by native-rspack-contract.test.mjs');
+ const archive=await openDesktopWebview();
+ if(!archive)return t.skip('no installed desktop bundle');
+ t.after(()=>archive.close());
+ const assets=archive.webview.assets.files;
+ if(hasRspackRuntime(assets))return t.skip('covered by native-rspack-contract.test.mjs');
  const {default:vm}=await import('node:vm');
  const bridge=await readFile(new URL('../web/native-source.js',import.meta.url),'utf8');
  const select=vm.runInNewContext(bridge.slice(0,bridge.indexOf('/* Reveal'))+';nativeSourceModules');
  const build=select(Object.keys(assets).map(n=>'app://-/assets/'+n));
  const entry=assets[build.primaryUrl.split('/').at(-1)];
- const src=archive.subarray(8+size+Number(entry.offset),8+size+Number(entry.offset)+entry.size).toString(),exports=src.slice(src.lastIndexOf('export{'));
+ const src=(await archive.read(entry)).toString(),exports=src.slice(src.lastIndexOf('export{'));
  const alias=name=>build.exports?.primary[name]||name;
  const registry=exports.match(new RegExp('([\\w$]+) as '+alias('Ip')+'[,}]'))[1],focus=exports.match(new RegExp('([\\w$]+) as '+alias('Lp')+'[,}]'))[1];
  assert.match(src.slice(src.indexOf('function '+registry+'('),src.indexOf('function '+registry+'(')+180),/\.set\(/);
  assert.match(src.slice(src.indexOf('function '+focus+'('),src.indexOf('function '+focus+'(')+240),/scrollIntoView/);
  const sharedEntry=assets[build.sharedUrl.split('/').at(-1)];
- const shared=archive.subarray(8+size+Number(sharedEntry.offset),8+size+Number(sharedEntry.offset)+sharedEntry.size).toString();
+ const shared=(await archive.read(sharedEntry)).toString();
  const sharedExports=shared.slice(shared.lastIndexOf('export{'));
  const initialEntry=build.initialUrl?assets[build.initialUrl.split('/').at(-1)]:null;
- const initial=initialEntry?archive.subarray(8+size+Number(initialEntry.offset),8+size+Number(initialEntry.offset)+initialEntry.size).toString():'';
+ const initial=initialEntry?(await archive.read(initialEntry)).toString():'';
  const moduleSource=key=>build.exports?.initial?.[key]?initial:shared;
  const name=key=>moduleSource(key).slice(moduleSource(key).lastIndexOf('export{')).match(new RegExp('([\\w$]+) as '+(build.exports?.initial?.[key]||build.exports?.shared[key]||key).replace(/[$]/g,'\\$')+'[,}]'))[1];
  assert.match(moduleSource('t$'),new RegExp(name('t$')+'=\\w+\\(`RouteScope`'));

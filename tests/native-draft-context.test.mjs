@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {hasRspackRuntime,openDesktopWebview} from './desktop-webview.mjs';
 
 function functionSource(source,name){
  const start=source.indexOf('function '+name+'(');
@@ -41,23 +42,21 @@ test('native module adapter supports registered desktop builds and rejects unmat
 });
 
 test('the installed desktop adapter targets the actual project draft action',async t=>{
- let archive;
- try{archive=await readFile(process.env.CODEX_DESKTOP_ASAR||'/Applications/ChatGPT.app/Contents/Resources/app.asar');}
- catch(e){if(e.code==='ENOENT'){t.skip('installed desktop bundle is unavailable');return;}throw e;}
- const headerSize=archive.readUInt32LE(4),jsonSize=archive.readUInt32LE(12);
- const assets=JSON.parse(archive.subarray(16,16+jsonSize).toString()).files.webview.files.assets.files;
- if(assets['348410.46c6a64506.js']||assets['348410.fcfef000d0.js']||assets['348410.1a97dde15f.js']||assets['348410.374a9b8f98.js']||assets['348410.35ea11b6a0.js']||assets['348410.f0081c7d18.js'])return t.skip('covered by native-rspack-contract.test.mjs');
+ const archive=await openDesktopWebview();
+ if(!archive)return t.skip('installed desktop bundle is unavailable');
+ t.after(()=>archive.close());
+ const assets=archive.webview.assets.files;
+ if(hasRspackRuntime(assets))return t.skip('covered by native-rspack-contract.test.mjs');
  const bridge=await readFile(new URL('../web/native-draft.js',import.meta.url),'utf8');
  const select=vm.runInNewContext(functionSource(bridge,'nativeModules')+';nativeModules');
  const build=select(Object.keys(assets).map(n=>'app://-/assets/'+n));
- const entry=assets[build.initialUrl.split('/').at(-1)],offset=8+headerSize+Number(entry.offset);
- const source=archive.subarray(offset,offset+entry.size).toString();
+ const entry=assets[build.initialUrl.split('/').at(-1)];
+ const source=(await archive.read(entry)).toString();
  const exports=source.slice(source.lastIndexOf('export{'));
  const name=exports.match(new RegExp('([\\w$]+) as '+build.draftExport+'[,}]'))[1];
  const action=functionSource(source,name);
  const sharedEntry=assets[build.sharedUrl.split('/').at(-1)];
- const sharedOffset=8+headerSize+Number(sharedEntry.offset);
- const shared=archive.subarray(sharedOffset,sharedOffset+sharedEntry.size).toString();
+ const shared=(await archive.read(sharedEntry)).toString();
  const sharedExports=shared.slice(shared.lastIndexOf('export{'));
  const moduleSource=alias=>build.initialSharedExports?.[alias]?source:shared;
  const local=alias=>(build.initialSharedExports?.[alias]?exports:sharedExports).match(new RegExp('([\\w$]+) as '+(build.initialSharedExports?.[alias]||build.sharedExports?.[alias]||alias).replace(/[$]/g,'\\$')+'[,}]'))[1];
@@ -75,15 +74,12 @@ test('the installed desktop adapter targets the actual project draft action',asy
 });
 
 test('installed Scope constructor and resolver require real frame fields omitted by the former mock',async t=>{
- let archive;
- try{archive=await readFile(process.env.CODEX_DESKTOP_ASAR||'/Applications/ChatGPT.app/Contents/Resources/app.asar');}
- catch(e){if(e.code==='ENOENT'){t.skip('installed desktop bundle is unavailable');return;}throw e;}
- const headerSize=archive.readUInt32LE(4),jsonSize=archive.readUInt32LE(12);
- const header=JSON.parse(archive.subarray(16,16+jsonSize).toString());
- const entry=header.files.webview.files.assets.files['app-shared-5d8e744d1fa1.js'];
- if(!entry){t.skip('this isolated contract check targets desktop 26.928.20755');return;}
- const offset=8+headerSize+Number(entry.offset);
- const source=archive.subarray(offset,offset+entry.size).toString();
+ const archive=await openDesktopWebview();
+ if(!archive)return t.skip('installed desktop bundle is unavailable');
+ t.after(()=>archive.close());
+ const entry=archive.webview.assets.files['app-shared-5d8e744d1fa1.js'];
+ if(!entry)return t.skip('this isolated contract check targets desktop 26.928.20755');
+ const source=(await archive.read(entry)).toString();
  const names=['zct','iA','yit','Lst','Rst','zst','Nk','Got','Wot','Vst','Kk','Kot','mst','vst','bst','Bst'];
  const sandbox={Map,Set,WeakMap,WeakSet,Symbol,console,
   zot:Symbol('family-key'),wk:Symbol('family-member'),Tk:Symbol('resolve-family'),
