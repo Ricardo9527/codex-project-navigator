@@ -39,10 +39,10 @@ class Hub:
                     record=Path(project['path'])/'.project-library/record.json'
                     identity=next((identity for identity,item in desktops.items() if project['path'] in item.get('rootPaths',[])),project['id'])
                     project['id']=json.loads(record.read_text())['projectId'] if record.exists() else identity
-        self.roots = sorted([(str(Path(p["path"]).resolve()), p["id"]) for p in self.registry], reverse=True, key=lambda x: len(x[0]))
+        self._set_project_roots()
         self.aliases = {p['desktopId']: p['id'] for p in self.registry if p.get('desktopId')}
         with self.codex() as db:
-            for row in db.execute("SELECT project_id,path FROM project_roots"):
+            for row in db.execute("SELECT project_id,path FROM project_roots WHERE position=0"):
                 for root, project_id in self.roots:
                     if str(Path(row["path"]).resolve()) == root:
                         self.aliases[row["project_id"]] = project_id
@@ -97,9 +97,30 @@ class Hub:
                 return project
         raise ValueError("找不到这个项目。请刷新项目列表后重试。")
 
+    def _set_project_roots(self):
+        roots = []
+        previous = {}
+        for project in self.registry:
+            roots.append((os.path.realpath(project['path']), project['id']))
+            for path in project.get('previousPaths', []):
+                if os.path.isabs(path):
+                    old_root = os.path.realpath(path)
+                    if os.path.dirname(old_root) != old_root:
+                        previous.setdefault(old_root, set()).add(project['id'])
+        self.roots = roots
+        # Sort both kinds together. At equal paths the current registration wins.
+        ownership = [(root, project_id, False) for root, project_id in roots]
+        for root, owners in previous.items():
+            project_id = next(iter(owners)) if len(owners) == 1 else None
+            ownership.append((root, project_id, True))
+        self.ownership_roots = sorted(ownership, key=lambda item: len(item[0]), reverse=True)
+
     def owner(self, cwd, native_id=None):
         path = os.path.realpath(cwd)
-        return next((project_id for root, project_id in self.roots if path == root or path.startswith(root + os.sep)), self.aliases.get(native_id))
+        for root, project_id, historical in self.ownership_roots:
+            if path == root or path.startswith(root + os.sep):
+                return self.aliases.get(native_id, project_id) if historical else project_id
+        return self.aliases.get(native_id)
 
     def all_threads(self):
         with self.codex() as db:

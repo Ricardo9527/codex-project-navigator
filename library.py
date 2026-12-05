@@ -120,7 +120,7 @@ class Library(Hub):
                 aliases[p['desktopId']] = p['id']
         self.registry = registry
         self.aliases = aliases
-        self.roots = sorted([(p['path'], p['id']) for p in registry], key=lambda p: len(p[0]), reverse=True)
+        self._set_project_roots()
 
     def tags(self, db, project_id, names):
         ids = []

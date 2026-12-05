@@ -30,6 +30,40 @@ class LibraryTests(unittest.TestCase):
         self.original = self.source.read_bytes()
         self.hub = Library(self.source,self.data)
 
+    def test_renamed_project_owns_old_working_directory_after_refresh(self):
+        registry = self.data / 'projects.json'
+        projects = json.loads(registry.read_text())
+        previous = self.root / 'old'
+        projects[0]['previousPaths'] = [str(previous)]
+        registry.write_text(json.dumps(projects))
+        hub = Library(self.source, self.data)
+        for refresh in (False, True):
+            if refresh:
+                hub.refresh_projects()
+            self.assertEqual(hub.owner(previous), 'a')
+            self.assertEqual(hub.owner(previous / 'subfolder'), 'a')
+            self.assertIsNone(hub.owner(self.root / 'old-neighbor'))
+
+    def test_current_ownership_precedes_historical_paths(self):
+        other = self.root / 'other'
+        old = self.root / 'old'
+        registry = self.data / 'projects.json'
+        projects = json.loads(registry.read_text())
+        projects[0]['previousPaths'] = [str(other), str(old)]
+        projects.append(dict(id='b', name='Other', path=str(other), desktopId='desktop-b'))
+        registry.write_text(json.dumps(projects))
+        hub = Library(self.source, self.data)
+        self.assertEqual(hub.owner(other), 'b')
+        self.assertEqual(hub.owner(old, 'desktop-b'), 'b')
+        projects.append(dict(id='parent', name='Workspace', path=str(self.root)))
+        registry.write_text(json.dumps(projects))
+        nested = Library(self.source, self.data)
+        self.assertEqual(nested.owner(old / 'subfolder'), 'a')
+        self.assertEqual(nested.owner(self.root / 'neighbor'), 'parent')
+        projects[1]['previousPaths'] = [str(old)]
+        registry.write_text(json.dumps(projects))
+        self.assertIsNone(Library(self.source, self.data).owner(old))
+
     def test_desktop_identity_survives_live_refresh_and_opens_registered_project(self):
         from unittest.mock import patch
         registry = self.data/'projects.json'

@@ -18,8 +18,9 @@ class HubTests(unittest.TestCase):
         (self.data/'projects.json').write_text(json.dumps([{'id':'a','name':'A','path':str(self.project)},{'id':'b','name':'B','path':str(self.child)}]))
         self.source=self.root/'codex.sqlite'
         with sqlite3.connect(self.source) as db:
-            db.executescript('CREATE TABLE project_roots(project_id TEXT,path TEXT); CREATE TABLE threads(id TEXT,name TEXT,title TEXT,cwd TEXT,updated_at INTEGER,archived INTEGER,git_branch TEXT,preview TEXT,project_id TEXT,agent_role TEXT,agent_path TEXT,thread_source TEXT);')
-            db.executemany('INSERT INTO project_roots VALUES (?,?)',[('native-a',str(self.project)),('native-b',str(self.child))])
+            db.executescript('CREATE TABLE project_roots(project_id TEXT,path TEXT,position INTEGER DEFAULT 0); CREATE TABLE threads(id TEXT,name TEXT,title TEXT,cwd TEXT,updated_at INTEGER,archived INTEGER,git_branch TEXT,preview TEXT,project_id TEXT,agent_role TEXT,agent_path TEXT,thread_source TEXT);')
+            db.executemany('INSERT INTO project_roots(project_id,path) VALUES (?,?)',[('native-a',str(self.project)),('native-b',str(self.child))])
+            db.execute('INSERT INTO project_roots VALUES (?,?,1)', ('native-a', str(self.child)))
             for i in range(65):db.execute('INSERT INTO threads(id,name,title,cwd,updated_at,archived,git_branch,preview,project_id,agent_role,agent_path) VALUES (?,?,?,?,?,?,?,?,?,?,?)',(str(i),'镜头 '+str(i),'raw',str(self.project),i,0,'main','控制摘要','native-a',None,None))
             db.execute('INSERT INTO threads(id,name,title,cwd,updated_at,archived,git_branch,preview,project_id,agent_role,agent_path) VALUES (?,?,?,?,?,?,?,?,?,?,?)',('child','子项目','raw',str(self.child),100,0,'main',None,'native-b',None,None))
             db.execute('INSERT INTO threads(id,name,title,cwd,updated_at,archived,git_branch,preview,project_id,agent_role,agent_path) VALUES (?,?,?,?,?,?,?,?,?,?,?)',('wt','工作树','raw','/tmp/worktree-demo',100,0,'feature',None,'native-a',None,None))
