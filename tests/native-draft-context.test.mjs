@@ -129,7 +129,7 @@ test('maintenance starts one project task directly and reports cancelled creatio
  const readConfig=async cwd=>{assert.equal(cwd,'/test/project');return {model:'modelA'};};
  const result=await start(scope,async args=>{calls.push(args);return {kind:'creation',result:{status:'created',conversationId:'maintenance-thread'}};},payload,readConfig);
  assert.equal(result.started,true);assert.equal(result.threadId,'maintenance-thread');assert.equal(calls.length,1);
- assert.equal(calls[0].target.type,'project');assert.equal(calls[0].target.projectId,'desktop-project');assert.equal(calls[0].target.environment.type,'local');
+ assert.equal(calls[0].target.type,'project');assert.equal(calls[0].target.projectId,'desktop-project');assert.equal(calls[0].target.rootPath,payload.project.path);assert.equal(calls[0].target.environment.type,'local');
  assert.equal(calls[0].prompt,payload.prompt);assert.equal(calls[0].scope,scope);assert.equal(calls[0].model,'modelA');assert.equal(calls[0].config.model_context_window,872000);
  await assert.rejects(start(scope,async()=>({kind:'creation',result:{status:'cancelled'}}),payload,readConfig),/未启动/);
 });

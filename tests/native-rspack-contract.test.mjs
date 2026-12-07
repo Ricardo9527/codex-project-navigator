@@ -13,6 +13,7 @@ const builds=[
  ['26.1117.41037','348410.35ea11b6a0.js','911644.eaf037cac0.js'],
  ['26.1120.50957','348410.f0081c7d18.js','49792.d8d33ace73.js'],
  ['26.1123.101703','348410.edd33fd3e8.js','400187.2ef54b8a93.js'],
+ ['26.1201.41126','348410.747e20d74f.js','710843.f4148803f3.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -25,6 +26,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   assert.ok(build,'installed Rspack build requires a contract mapping');
   const [version,runtime,coreChunk]=build;
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
+   '26.1201.41126':['992177.445bed4bad.js','325804.08c696aeed.js','766965.5c9c8179e0.js','307320.a9436a8f07.js','295258.ba9598ecdb.js'],
    '26.1123.101703':['992177.1d5062da47.js','337991.769b9ee7ca.js','992878.a005cf454b.js','307320.a9436a8f07.js','806683.b5a585f6a3.js'],
    '26.1120.50957':['992177.f3936d98e5.js','659816.1b8bffa7a3.js','366996.9782070574.js','307320.a9436a8f07.js','691806.73cf1c59ae.js','36446.f994a12aaf.js'],
    '26.1117.41037':['992177.b0247e49de.js','817302.c84bd089f1.js','364313.d749d31da5.js','525885.d4875d94ab.js','821578.310bad2fc2.js','519443.0c471f139b.js'],
@@ -42,8 +44,9 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   }
   assert.ok((await read(webview['index.html'])).includes(`src="/assets/${runtime}"`));
   const loader=await read(assets[runtime]);
-  assert.match(loader,/var ([\w$]+)=p;[\s\S]*export\{\1 as __webpack_require__\}/);
-  assert.match(loader,/p\.m=[\w$]+/);
+  const loaderBinding=loader.match(/var ([\w$]+)=([\w$]+);[\s\S]*export\{\1 as __webpack_require__\}/)?.[2];
+  assert.ok(loaderBinding,'native loader export');
+  assert.ok(loader.includes(loaderBinding+'.m='),'native module registry');
   for(const chunk of [prerequisite,creation,projectChunk].filter(Boolean)){
    const [id,hash]=chunk.split('.');
    assert.ok(loader.includes(`${id}:"${hash}"`));
@@ -57,7 +60,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   assert.match(String(shared.OWtl),/"AppScope"/);
   assert.match(String(shared.Nmf8),/resolve:[\s\S]*familyBindings\.get/);
   assert.match(String(core.Dgwo),/V:function[\s\S]*\.forHost\(/);
-  const scopedFocus=Boolean(projectChunk)||version==='26.1123.101703';
+  const scopedFocus=Boolean(projectChunk)||['26.1123.101703','26.1201.41126'].includes(version);
   const route=scopedFocus?shared.tSEg:core.Oj9r;
   if(scopedFocus){
    const binding=String(route).match(/let ([\w$]+)=\(0,[\w.]+\)\("RouteScope"/)?.[1];
@@ -72,7 +75,12 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const projectHelpers=projectChunk?await factories(projectChunk):maintenance;
   assert.match(String(projectHelpers.f4th),/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
   assert.match(String(host.GaA7),/appServices:/);
-  assert.match(String(shared.RxZZ),/LA:\(\)=>b[\s\S]*cz:\(\)=>L[\s\S]*settings\.read\(e.key\)[\s\S]*settings\.write\(e.key,t\)/);
+  assert.match(String(shared.RxZZ),/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
+  if(version==='26.1201.41126'){
+   assert.match(String(core.Wbxh),/n\("J6j4"\)/);
+   assert.match(String(maintenance.eYlV),/rootPath:\w+\.rootPath/);
+   assert.match(String(projectHelpers.f4th),/rootPaths\.includes\(t\)/);
+  }
   // Use the actual registration factory to confirm that the setter exposes the same
   // atom the transcript uses, and the capture never writes to a real scope.
   const token={},atom={},exports={};
