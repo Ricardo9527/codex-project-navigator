@@ -15,6 +15,7 @@ export function dockPreferenceExpression(value,{early=false,refresh=false}={}){
    ['26.1120.50957','348410.f0081c7d18.js'],
    ['26.1123.101703','348410.edd33fd3e8.js'],
    ['26.1201.41126','348410.747e20d74f.js'],
+   ['26.1204.51411','348410.9d4100e689.js'],
   ])}.find(([version])=>userAgent?.startsWith('Codex Desktop/'+version+' '))?.[1];
   if(runtimeModule){
    if(document.readyState!=='complete'||!document.querySelector('[data-app-shell-main-surface],nav[data-app-navigation-rail]'))return false;

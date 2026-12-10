@@ -108,3 +108,72 @@ test('source adapter loads the relocated transcript module without requiring it 
  assert.equal(select([urls[1]]).primaryUrl,'app://-/assets/followup-analytics-4a9d22031a4e.js');
  assert.throws(()=>select([...urls.slice(0,2),'app://-/assets/app-initial-unknown.js']),/需要适配/);
 });
+
+test('51411 reveals a stored source through the native signal registry',async()=>{
+ const {default:vm}=await import('node:vm');
+ const source=await readFile(new URL('../web/native-source.js',import.meta.url),'utf8');
+ const origin={threadId:'thread',turnId:'turn',itemId:'assistant-output'};
+ const routeToken={id:Symbol('RouteScope')};
+ const frame={token:routeToken,familyBindings:new Map()};
+ const chain=new Map([[routeToken.id,frame]]);
+ const registry={},host={},location={};
+ let didReveal=false,hydrated,revealed,registryReads=0;
+ const scope={
+  value:{conversationId:origin.threadId},
+  resolve(descriptor,key){
+   assert.equal(descriptor,registry);
+   assert.equal(key,origin.threadId);
+   registryReads++;
+   return {get:()=>({async revealItem(target){revealed=target;didReveal=true;}})};
+  },
+  get(atom){
+   if(atom===host)return 'local';
+   assert.equal(atom,location);
+   return {pathname:'/local/'+origin.threadId};
+  },
+ };
+ const rpc={
+  async sendRequest(method){
+   if(method==='thread/items/list')return {data:[{item:{id:'user-input',type:'userMessage',content:[{type:'text',text:'request'}]}}]};
+   assert.equal(method,'thread/searchOccurrences');
+   return {data:[{turnId:origin.turnId,itemId:'user-input',turnCursor:'cursor'}]};
+  },
+  async hydrateConversationSearchMatch(args){hydrated=args;},
+ };
+ const modules={
+  Af2Q:{GB(token,actualChain,node){
+   assert.equal(token,routeToken);
+   assert.equal(actualChain,chain);
+   assert.equal(node,frame);
+   return scope;
+  }},
+  tSEg:{GD:routeToken},
+  JhHS:{
+   ch(scoped,key,handler){scoped.resolve(registry,key).set(handler);},
+   mL:()=>false,
+   Zg(doc,id){assert.equal(doc,document);return didReveal&&id===origin.itemId;},
+  },
+  Dgwo:{V(actualScope,hostId){assert.equal(actualScope,scope);assert.equal(hostId,'local');return rpc;}},
+  tl5a:{qX:host},
+  nlNF:{x2:location},
+ };
+ const load=id=>{assert.ok(modules[id],id);return modules[id];};
+ load.m=modules;
+ const entrance='app://-/assets/348410.9d4100e689.js';
+ const editor={checkVisibility:()=>true,__reactFiber$fixture:{tag:10,memoizedProps:{value:chain},return:null}};
+ const document={querySelectorAll(selector){
+  if(selector==='script[type="module"]')return [{src:entrance}];
+  return selector==='[contenteditable="true"]'?[editor]:[];
+ }};
+ const window={};
+ vm.runInNewContext(source.replace('await import(entrance)','await loadRuntime(entrance)'),{
+  window,document,Map,requestAnimationFrame:callback=>callback(),
+  loadRuntime:async url=>{assert.equal(url,entrance);return {__webpack_require__:load};},
+ });
+ const result=await window.__projectNavigationRevealSource(origin);
+ assert.equal(result.scope,'message');
+ assert.equal(hydrated.itemId,'user-input');
+ assert.equal(revealed.itemId,origin.itemId);
+ assert.equal(revealed.turnKey,origin.turnId);
+ assert.equal(registryReads,2);
+});

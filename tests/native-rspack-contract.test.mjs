@@ -14,6 +14,7 @@ const builds=[
  ['26.1120.50957','348410.f0081c7d18.js','49792.d8d33ace73.js'],
  ['26.1123.101703','348410.edd33fd3e8.js','400187.2ef54b8a93.js'],
  ['26.1201.41126','348410.747e20d74f.js','710843.f4148803f3.js'],
+ ['26.1204.51411','348410.9d4100e689.js','952782.9d28e6f4fa.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -26,6 +27,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   assert.ok(build,'installed Rspack build requires a contract mapping');
   const [version,runtime,coreChunk]=build;
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
+   '26.1204.51411':['992177.2cb5d39fab.js','402554.aa14975590.js','620656.1298e6f5b8.js','307320.a9436a8f07.js','681612.efa2ce9cc3.js'],
    '26.1201.41126':['992177.445bed4bad.js','325804.08c696aeed.js','766965.5c9c8179e0.js','307320.a9436a8f07.js','295258.ba9598ecdb.js'],
    '26.1123.101703':['992177.1d5062da47.js','337991.769b9ee7ca.js','992878.a005cf454b.js','307320.a9436a8f07.js','806683.b5a585f6a3.js'],
    '26.1120.50957':['992177.f3936d98e5.js','659816.1b8bffa7a3.js','366996.9782070574.js','307320.a9436a8f07.js','691806.73cf1c59ae.js','36446.f994a12aaf.js'],
@@ -58,9 +60,15 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const transcript=await factories(transcriptChunk);
   assert.match(String(core.Q8aV),/activeProject:[\s\S]*freshDraft:[\s\S]*startNewConversation:[\w$]+/);
   assert.match(String(shared.OWtl),/"AppScope"/);
-  assert.match(String(shared.Nmf8),/resolve:[\s\S]*familyBindings\.get/);
-  assert.match(String(core.Dgwo),/V:function[\s\S]*\.forHost\(/);
-  const scopedFocus=Boolean(projectChunk)||['26.1123.101703','26.1201.41126'].includes(version);
+  const directScope=version==='26.1204.51411';
+  if(directScope){
+   assert.match(String(shared.Af2Q),/GB:\(\)=>\w+\.G/);
+   assert.match(String(shared.kCjN),/G:\(\)=>function \w+\(t,n,a,[\s\S]*chain:n,resolve:\w+\.RM[\s\S]*node:a/);
+  }else{
+   assert.match(String(shared.Nmf8),/resolve:[\s\S]*familyBindings\.get/);
+  }
+  assert.match(String(directScope?shared.Dgwo:core.Dgwo),/V:function[\s\S]*\.forHost\(/);
+  const scopedFocus=Boolean(projectChunk)||directScope||['26.1123.101703','26.1201.41126'].includes(version);
   const route=scopedFocus?shared.tSEg:core.Oj9r;
   if(scopedFocus){
    const binding=String(route).match(/let ([\w$]+)=\(0,[\w.]+\)\("RouteScope"/)?.[1];
@@ -70,25 +78,41 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    assert.match(String(route),/GD:\(\)=>([\w$]+)[\s\S]*\b\1=\(0,[\w.]+\)\("RouteScope"/);
   }
   assert.match(String(core.tl5a),/qX:\(\)=>\w+\.qX/);
-  assert.match(String(shared.nlNF),/backKey:\w+\.pathname[\s\S]*x2:E/);
+  assert.match(String(shared.nlNF),/backKey:\w+\.pathname[\s\S]*x2:\w+/);
   assert.match(String(maintenance.eYlV),/kind:"creation"[\s\S]*Nw:async function[\s\S]*Unknown local project/);
   const projectHelpers=projectChunk?await factories(projectChunk):maintenance;
   assert.match(String(projectHelpers.f4th),/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
   assert.match(String(host.GaA7),/appServices:/);
   assert.match(String(shared.RxZZ),/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
-  if(version==='26.1201.41126'){
-   assert.match(String(core.Wbxh),/n\("J6j4"\)/);
+  if(directScope||version==='26.1201.41126'){
+   assert.ok(String(core.Wbxh).includes(directScope?'n("HYmQ")':'n("J6j4")'));
    assert.match(String(maintenance.eYlV),/rootPath:\w+\.rootPath/);
    assert.match(String(projectHelpers.f4th),/rootPaths\.includes\(t\)/);
   }
   // Use the actual registration factory to confirm that the setter exposes the same
   // atom the transcript uses, and the capture never writes to a real scope.
   const token={},atom={},exports={};
-  const require=id=>['Oj9r','tSEg'].includes(id)?{GD:token}:{bD:scope=>{assert.equal(scope,token);return atom;}};
+  const require=id=>{
+   if(['Oj9r','tSEg'].includes(id))return {GD:token};
+   const makeRegistry=scope=>{assert.equal(scope,token);return atom;};
+   return {bD:makeRegistry,OP:makeRegistry};
+  };
   require.d=(target,bindings,values)=>Object.assign(target,values);
   transcript.JhHS({},exports,require);
   let captured;
-  exports.ch({set:(value,key,handler)=>{assert.equal(key,'probe');assert.equal(handler,null);captured=value;}},'probe',null);
+  if(directScope){
+   let registered;
+   const unregister=exports.ch({resolve:(family,key)=>{
+    captured=family;
+    assert.equal(key,'probe');
+    return {get:()=>registered,set:handler=>{registered=handler;}};
+   }},'probe','handler');
+   assert.equal(registered,'handler');
+   unregister();
+   assert.equal(registered,null);
+  }else{
+   exports.ch({set:(value,key,handler)=>{assert.equal(key,'probe');assert.equal(handler,null);captured=value;}},'probe',null);
+  }
   assert.equal(captured,atom);
   assert.equal(typeof exports.mL,'function');
   assert.equal(typeof exports.Zg,'function');

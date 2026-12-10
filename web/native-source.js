@@ -56,7 +56,7 @@ function nativeSourceModules(urls){
 }
 /* Reveal a registered source item through the installed transcript navigation API. */
 window.__projectNavigationRevealSource=async origin=>{
- const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f)\.js$/.test(n.src))?.src;
+ const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(n.src))?.src;
  const load=entrance?(await import(entrance)).__webpack_require__:null;
  let primary,shared,registry;
  if(!load){
@@ -73,11 +73,19 @@ window.__projectNavigationRevealSource=async origin=>{
    // The transcript registers the reveal handler when its route chunk mounts.
    if(!load.m.JhHS){await new Promise(resolve=>setTimeout(resolve,150));continue;}
    const {ch,mL,Zg}=load('JhHS');
-   const scopedFocus=/\/348410\.(?:35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f)\.js$/.test(entrance);
+   const scopedFocus=/\/348410\.(?:35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(entrance);
    primary={Ip:ch,Lp:scopedFocus?(id,behavior)=>mL(document,id,behavior):mL,Rp:scopedFocus?(id,behavior)=>Zg(document,id,behavior):Zg};
-   shared={'t$':load(scopedFocus?'tSEg':'Oj9r').GD,n7t:load('Nmf8').T,lJt:load('Dgwo').V,Oj:load('tl5a').qX,XNt:load('nlNF').x2};
+   const scopeSupport=entrance.endsWith('/348410.9d4100e689.js')
+    ?{scopeFromFrame:load('Af2Q').GB}:{n7t:load('Nmf8').T};
+   shared={'t$':load(scopedFocus?'tSEg':'Oj9r').GD,lJt:load('Dgwo').V,Oj:load('tl5a').qX,XNt:load('nlNF').x2,...scopeSupport};
   }
-  if(!registry)primary.Ip({set:atom=>{registry=atom;}},'navigation-source-probe',null);
+  if(!registry){
+   // Capture the registry descriptor without registering a handler in the live thread.
+   const capture=shared.scopeFromFrame
+    ?{resolve:family=>{registry=family;return {set(){}};}}
+    :{set:atom=>{registry=atom;}};
+   primary.Ip(capture,'navigation-source-probe',null);
+  }
   const token=shared['t$'];
   for(const editor of document.querySelectorAll('[contenteditable="true"]')){
    if(!editor.checkVisibility())continue;
@@ -85,22 +93,23 @@ window.__projectNavigationRevealSource=async origin=>{
    for(let fiber=node?.[key];fiber;fiber=fiber.return){
     const chain=fiber.memoizedProps?.value;if(fiber.tag!==10||!(chain instanceof Map))continue;
     const frame=chain.get(token.id);if(frame?.token!==token)continue;
-    const accessor=shared.n7t(token,(_,{scope})=>scope);
+    const accessor=shared.scopeFromFrame?null:shared.n7t(token,(_,{scope})=>scope);
     try{
-     const scope=accessor.resolve(frame,chain);
+     const scope=accessor?accessor.resolve(frame,chain):shared.scopeFromFrame(token,chain,frame);
      if(scope.value.conversationId!==origin.threadId)continue;
-     if(!scope.get(registry,origin.threadId))continue;
+     const getHandler=()=>accessor?scope.get(registry,origin.threadId):scope.resolve(registry,origin.threadId).get();
+     if(!getHandler())continue;
      if(origin.itemId&&(focusNavigationSourceMessage(origin)||primary.Lp(origin.itemId,'instant')))return {revealed:true,scope:'message'};
      const client=shared.lJt(scope,scope.get(shared.Oj,origin.threadId));
      const target=await hydrateNavigationSource(client,origin);
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
      if(scope.get(shared.XNt)?.pathname!=='/local/'+origin.threadId)throw Error('当前页面已切换，已停止来源定位。');
-     const handler=scope.get(registry,origin.threadId);
+     const handler=getHandler();
      await handler.revealItem({conversationId:origin.threadId,itemId:target.itemId,turnKey:target.turnId});
      if(focusNavigationSourceMessage(target)||await primary.Rp(target.itemId,'instant'))return {revealed:true,scope:origin.itemId?'message':'turn'};
      if(target.sourceType==='imageGeneration'&&focusNavigationSourceMessage({...target,itemId:target.turnAnchor}))return {revealed:true,scope:'turn'};
      throw Error('目标历史已加载，但该消息未形成可定位的页面内容。');
-    }finally{frame.familyBindings.delete(accessor);}
+    }finally{if(accessor)frame.familyBindings.delete(accessor);}
    }
   }
   await new Promise(resolve=>setTimeout(resolve,150));
