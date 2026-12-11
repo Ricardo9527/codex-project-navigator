@@ -130,12 +130,17 @@
     const resourceName = r => r.displayLabel || r.label;
     function resourceMeta(r) {
       const time=r.deliveredAt||r.sortTime;
-      return [r.format,time?`${time.slice(0,10)}${r.timeBasis==='file'?' · 文件更新':''}`:''].filter(Boolean).join(' · ');
+      const deliveries=[r.origin,...(r.deliveries||[]).map(d=>d.origin)];
+      const versions=new Set(deliveries.map(o=>o?.worktree).filter(Boolean).map(w=>{
+        const revision=w.status==='committed'?w.commit.slice(0,8):w.status==='uncommitted'?'未提交':w.status==='unknown'?'版本未核实':'外部文件';
+        return (w.branch||(w.head?'分离 HEAD '+w.head.slice(0,8):'来源分支未核实'))+' · '+revision;
+      }));
+      return [r.format,...versions,time?`${time.slice(0,10)}${r.timeBasis==='file'?' · 文件更新':''}`:''].filter(Boolean).join(' · ');
     }
     function fileButton(r) {
-      const sourceLabel=!r.origin?'来源消息尚未定位':r.origin.itemId&&r.origin.turnId?'跳到来源消息':r.origin.turnId?'跳到来源轮次':'打开来源对话';
+      const sourceLabel=!r.origin?.threadId?'来源消息尚未定位':r.origin.itemId&&r.origin.turnId?'跳到来源消息':r.origin.turnId?'跳到来源轮次':'打开来源对话';
       return `${button(r.format==='图片'?'image':'preview','预览',r.id,`class="resource-preview-button" ${r.exists?'':'disabled'} aria-label="预览${esc(resourceName(r))}"`)}
-        ${button('source','↗',r.id,`class="file-location" ${r.origin?'':'disabled'} aria-label="${sourceLabel}：${esc(resourceName(r))}" title="${sourceLabel}"`)}
+        ${button('source','↗',r.id,`class="file-location" ${r.origin?.threadId?'':'disabled'} aria-label="${sourceLabel}：${esc(resourceName(r))}" title="${sourceLabel}"`)}
         <button type="button" class="file-location icon" data-action="content-reveal" data-id="${esc(r.id)}" ${r.exists?'':'disabled'} aria-label="在文件夹中显示${esc(resourceName(r))}" title="在文件夹中显示">${icon('folder')}</button>`;
     }
     function adoptionButton(r) {
@@ -155,6 +160,7 @@
     function disclosure(title,body) {return `<details class="content-disclosure"><summary>${esc(title)}</summary><div class="disclosure-body">${body}</div></details>`;}
     function detail() {
       const c=card(), results=c.resources.filter(r=>r.role==='result'), pictures=results.filter(r=>r.format==='图片'), files=results.filter(r=>r.format!=='图片'), process=c.resources.filter(r=>r.role==='process'||r.role==='preview'&&!c.resources.some(parent=>parent.previewId===r.id));
+      const commits=(c.commitSources||[]).map(e=>'<li>'+esc(e.branch||'分离 HEAD')+' · <code>'+esc(e.sha.slice(0,8))+'</code></li>').join('');
       const notes=c.sections.filter(s=>!s.title.includes('版本')), versions=c.sections.filter(s=>s.title.includes('版本'));
       return `<article class="content-document content-detail"><div class="content-breadcrumb">${button('back','← '+titleFor(returnCategory))}${returnCategory?'':`<span>${esc(ancestors(category||c.categoryIds[0]).map(c=>c.title).join(' / '))}</span>`}</div>
         <header class="content-heading"><div class="content-title-row"><h1 tabindex="-1">${esc(c.title)}</h1>${button('add-file','添加文件')}${button('edit','编辑')}</div><p class="content-intro">${esc(c.summary)}</p>${c.links?.length?`<div class="content-link-list">${c.links.filter(link=>link.url.startsWith('https://')).map(link=>`<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)} ↗</a>`).join('')}</div>`:''}${c.stale?'<p role="status">这项内容已调整，输入草稿已保留。请先保存草稿，再选择对应的新卡片。</p>':''}${c.status?`<div class="detail-meta">${esc(c.status)}</div>`:''}</header>
@@ -164,7 +170,7 @@
         ${c.quickStart?`<p class="content-quick-start">${esc(c.quickStart)}</p>`:''}
         <div class="detail-folders">${deliveryIssues(c.id)}
           ${notes.length||c.requirements.length?disclosure('说明与要求',`${c.requirements.length?`<ul>${c.requirements.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${notes.map(s=>`<h3>${esc(s.title)}</h3>${paragraphs(s.paragraphs)}`).join('')}`):''}
-          ${c.records.length||versions.length?disclosure('修改记录',`${versions.map(s=>paragraphs(s.paragraphs)).join('')}<ol class="content-timeline">${c.records.map(r=>`<li><span class="timeline-date">${esc(r.date)}</span><p>${esc(r.text)}</p></li>`).join('')}</ol>`):''}
+          ${c.records.length||versions.length||commits?disclosure('修改记录',`${commits?'<ul>'+commits+'</ul>':''}${versions.map(s=>paragraphs(s.paragraphs)).join('')}<ol class="content-timeline">${c.records.map(r=>`<li><span class="timeline-date">${esc(r.date)}</span><p>${esc(r.text)}</p></li>`).join('')}</ol>`):''}
           ${process.length?disclosure(`其他文件 · ${process.length}`,filesHTML(process)):''}
         </div>
         </div><aside class="content-context" aria-label="相关信息">

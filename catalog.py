@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 from platform_io import open_url, reveal
+import project_worktrees
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -117,6 +118,11 @@ class Hub:
 
     def owner(self, cwd, native_id=None):
         path = os.path.realpath(cwd)
+        mapped = str(project_worktrees.counterpart(path))
+        if mapped != path:
+            registered=project_worktrees.registered_owner(mapped,self.registry)
+            if registered is not None:
+                return registered
         for root, project_id, historical in self.ownership_roots:
             if path == root or path.startswith(root + os.sep):
                 return self.aliases.get(native_id, project_id) if historical else project_id

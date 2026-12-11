@@ -17,6 +17,12 @@ description: 在完成重要工作、形成决定或留下待续事项时维护�
 
 新卡片先归入合适的现有末级分类；确有不同的稳定子组、现有目录已不方便查找时才建立子分类，并同步调整原先直属父级的卡片。没有合适的一级主题时再建立新分类。目录帮助浏览，卡片代表独立工作；不按 commit、文件数量或固定层级自动增加分类和卡片。
 
+## Git 工作树
+
+同一项目的工作树共用导航登记目录中的正式记录。CLI 可以在支线中直接运行，日常表单沿用所属项目和来源聊天。files 的相对路径从该聊天所在的项目工作树解析，提交按来源工作树的历史核验。使用表单登记支线成果，不在支线另写 record.json。页面展示来源分支及已核实的短 SHA、未提交或版本未核实；采用状态由用户单独决定。
+
+手动整理的 worktrees 清单按路径列出支线独有提交、工作区变化及 legacyRecord。仅在 legacyRecord 有差异时，按其 base 对照主记录和支线记录；只补 changes 指出的字段。新增或变动的支线成果用 registerResource 登记具体绝对路径，保留来源、采用事实与人工字段；同一事项出现矛盾时在主卡片标明待确认。checkpoint 的 legacyReviews 以该差异的 digest 为键，填实际处理结论。不要整份复制支线记录或用较大的聊天游标覆盖主记录。
+
 ## 日常维护表单
 
 日常维护优先使用 Agent 可调用的 `prepare_daily_record` 与 `save_daily_record`。同名 CLI 动作为 `prepareDailyRecord`、`saveDailyRecord`。准备一次、提交本次增量；不读取整份项目记录、不写临时拼装脚本、不启动 prepareBatch，也不为新增成果修完整个历史。现有 saveRecord 用于专门的历史整理，不再作为日常入口。
@@ -152,6 +158,6 @@ python3 CLI_PATH saveRecord --project PROJECT_PATH --json - < update.json
 python3 CLI_PATH checkpoint --project PROJECT_PATH --json '{"batchId":"...","complete":true,"expectedHead":"本批head","expectedRevision":"保存后revision","message":"docs: update project records"}'
 ```
 
-reviewScope 的 kind 为 commits、pendingThreads、workingTree、changedResources、initialFiles 或 deliveryGaps。
+reviewScope 的 kind 为 commits、pendingThreads、workingTree、changedResources、initialFiles、deliveryGaps 或 worktrees。
 
 记录格式见 [记录字段](references/record-format.md)。`revision` 仅用于并发校验；Git 是内容版本来源，batchId 标识本次完整待处理范围。

@@ -28,7 +28,7 @@ function newSupervisor(){return createTaskboardSupervisor({detached:false,isReac
 async function connect(target){
   const client=new CDP(target.webSocketDebuggerUrl);
   try{
-    if(!await client.evaluate("Boolean(document.querySelector('nav[data-app-navigation-rail]'))")){client.close();return;}
+    if(!await client.evaluate("Boolean(document.querySelector('nav[data-app-navigation-rail]') || (document.querySelector('[data-app-shell-main-surface]') && document.querySelector('[data-app-action-sidebar-project-row]')))")){client.close();return;}
     const contexts=new Set();
     client.handlers.add(message=>{
       if(message.method==='Runtime.executionContextCreated'&&message.params.context.origin==='app://-'&&message.params.context.auxData?.isDefault)contexts.add(message.params.context.id);

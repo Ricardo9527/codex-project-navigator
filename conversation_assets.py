@@ -114,7 +114,13 @@ def source_origin(hub, project, args):
     origin=resource.get('origin')
     if not origin or not origin.get('threadId'):raise ValueError('这项成果没有登记来源对话。')
     thread=hub.thread(origin['threadId'])
-    if hub.owner(thread['cwd'],thread['project_id'])!=project['id']:raise ValueError('来源对话不属于当前项目。')
+    owner=hub.owner(thread['cwd'],thread['project_id'])
+    if owner!=project['id']:
+        tree=origin.get('worktree',{}).get('root')
+        # A removed checkout may no longer resolve by path. Its saved association
+        # is still valid for this particular resource and conversation.
+        if owner or not tree or Path(tree).exists() or not Path(thread['cwd']).is_relative_to(tree) or not any(s['id']==thread['id'] for s in card['sources']):
+            raise ValueError('来源对话不属于当前项目。')
     if origin.get('turnId') and origin.get('itemId'):return origin
     target=resource_path(project,resource,record)
     assets=[a for a in thread_assets(hub,origin['threadId']) if a['origin'].get('turnId') and (not origin.get('turnId') or a['origin']['turnId']==origin['turnId'])]

@@ -36,6 +36,11 @@ if args.action not in {'status','overview','maintenanceScan'} and 'projectId' no
     projects=call('overview',{})['projects']
     selection=args.project or str(Path.cwd())
     matches=[p for p in projects if selection in [p['id'],p['name'],p['path']]]
+    if Path(selection).is_absolute():
+        sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
+        from project_worktrees import registered_owner
+        owner=registered_owner(selection,projects)
+        if owner:matches=[p for p in projects if p['id']==owner]
     if len(matches)!=1:raise ValueError('请使用 --project 指定唯一的项目 ID 或目录。')
     payload['projectId']=matches[0]['id']
 print(json.dumps(call(args.action,payload),ensure_ascii=False,indent=2))

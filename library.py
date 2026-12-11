@@ -118,6 +118,16 @@ class Library(Hub):
             aliases[r['id']] = p['id']
             if p.get('desktopId'):
                 aliases[p['desktopId']] = p['id']
+        from project_worktrees import counterpart, registered_owner
+        canonical = [p for p in registry if counterpart(p['path']) == Path(p['path'])]
+        for p in registry[:]:
+            if p in canonical:
+                continue
+            owner = registered_owner(p['path'], canonical)
+            if owner:
+                aliases.update({key: owner for key, value in aliases.items() if value == p['id']})
+                aliases[p['id']] = owner
+                registry.remove(p)
         self.registry = registry
         self.aliases = aliases
         self._set_project_roots()
@@ -451,7 +461,7 @@ class Library(Hub):
                 errors.append({'project':project,'error':str(error)})
         candidates.sort(key=lambda row:(row[0],row[1]['id']))
         selected=[{'project':project,'counts':{'commits':len(delta['commits'].splitlines()),'threads':len(delta['pendingThreads']),
-                  'files':len(delta['workingTree']),'resources':len(delta['changedResources'])}} for _,project,delta in candidates]
+                  'files':len(delta['workingTree']),'worktrees':len(delta.get('worktrees',[])),'resources':len(delta['changedResources'])}} for _,project,delta in candidates]
         return {'projects':selected,'initialReviewNeeded':historical,'errors':errors}
 
     def dispatch(self, action, args):
@@ -478,7 +488,7 @@ class Library(Hub):
             if action=='saveDailyRecord':return daily_observation.observe(self,project,action,args,daily_records.submit)
             if action=='record':
                 state=records.checkpoint_state(self.data_dir,project)
-                checkpoint={k:v for k,v in state.items() if k not in {'working','resources'}} if state else None
+                checkpoint={k:v for k,v in state.items() if k not in {'working','resources','worktrees','worktreeCommits'}} if state else None
                 return {'project':project,'contentPage':read_page(self.data_dir,project),'checkpoint':checkpoint,'maintenance':maintenance.status(self,project)}
             if action=='reviewScope':return records.scope_page(self.data_dir,project,args)
             if action=='reviewThread':return self.review_thread(project,args)
@@ -489,7 +499,7 @@ class Library(Hub):
             if action=='registerDelivery':return project_resources.register_delivery(self,project,args)
             if action=='projectSearch':return project_search.search(self,project,args)
             if action=='searchOpen':return project_search.open_result(self,project,args)
-            if action=='registerResource':return project_resources.register(project,args)
+            if action=='registerResource':return project_resources.register(project,args,self)
             if action=='adoptResource':return project_resources.adopt(project,args)
             if action=='automationPlan':return automation_setup.plan(self,project)
             if action=='linkAutomation':return automation_setup.link(self,project,args)
@@ -532,7 +542,7 @@ class Library(Hub):
                     pending={g['id'] for g in delivery_audit.gaps(self,project)}
                     if any(g['id'] in pending for g in batch.get('deliveryGaps',[])):raise ValueError('本批成果缺口尚未处理，请补齐入口或记录具体无法找回的原因。')
                 return records.checkpoint(self.data_dir,project,args['expectedRevision'],args.get('message','docs: update project records'),args['expectedHead'],
-                    batch_id=args.get('batchId'),complete=args.get('complete',False),initial_review_complete=args.get('initialReviewComplete',False))
+                    batch_id=args.get('batchId'),complete=args.get('complete',False),initial_review_complete=args.get('initialReviewComplete',False),legacy_reviews=args.get('legacyReviews'))
             if action=='cardContext':
                 result=records.export_context(project,args['cardId']);result.update(project=project)
                 return result

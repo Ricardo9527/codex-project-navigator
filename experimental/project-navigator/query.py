@@ -18,7 +18,9 @@ def query(args, root, catalog=None):
         hub.refresh_projects()
         catalog = {'projects': hub.projects(), 'aliases': hub.aliases}
     projects = list(catalog['projects'])
-    default = next((p for p in projects if Path(p['path']).resolve() == root), None)
+    from project_worktrees import registered_owner
+    default_id = registered_owner(root,projects)
+    default = next((p for p in projects if p['id']==default_id), None)
     if default is None:
         record_path = root / '.project-library/record.json'
         if record_path.exists():

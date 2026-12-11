@@ -149,15 +149,27 @@ def apply_daily_coverage(project, record, previous, coverage):
     cards={c['id']:c for c in record['cards']}
     if not isinstance(card_ids,list) or not set(card_ids)<=cards.keys():
         raise ValueError('日常整理需关联有效卡片。')
+    from project_worktrees import project_checkout
+    source=project
+    if coverage.get('worktreePath'):
+        root=Path(coverage['worktreePath']).resolve()
+        if project_checkout(project,root)!=root:
+            raise ValueError('提交工作树不属于当前项目。')
+        source={**project,'path':str(root)}
     for ref in coverage.get('commits',[]):
         if not isinstance(ref,str) or len(ref)!=40 or any(c not in '0123456789abcdef' for c in ref):
             raise ValueError('请使用完整的 Git commit ID。')
         if not card_ids:raise ValueError('已整理 commit 需关联对应卡片。')
-        sha=git(project,'rev-parse','--verify',ref+'^{commit}').stdout.strip()
-        if git(project,'merge-base','--is-ancestor',sha,'HEAD',check=False).returncode:
+        sha=git(source,'rev-parse','--verify',ref+'^{commit}').stdout.strip()
+        if git(source,'merge-base','--is-ancestor',sha,'HEAD',check=False).returncode:
             raise ValueError('已整理 commit 不在当前分支历史中。')
         covered=record.setdefault('reviewedCommits',{})
         covered[sha]=list(dict.fromkeys(covered.get(sha,[])+card_ids))
+        branch=git(source,'branch','--show-current').stdout.strip()
+        for card_id in card_ids:
+            entries=cards[card_id].setdefault('commitSources',[])
+            if not any(e['sha']==sha for e in entries):
+                entries.append({'sha':sha,'branch':branch,'root':str(source['path'])})
     if thread:=coverage.get('thread'):
         current=previous.get('reviewedThreads',{}).get(thread['id'],0)
         if thread['reviewedUntil']!=current or type(thread['updated_at']) is not int or thread['updated_at']<current:
@@ -265,8 +277,14 @@ def changes(data_dir, project, threads):
     working = {name: observed_working.get(name) for name in sorted(observed_working.keys() | previous_working.keys()) if observed_working.get(name) != previous_working.get(name)}
     path = record_path(project)
     record = json.loads(path.read_text()) if path.exists() else {}
-    covered=record.get('reviewedCommits',{})
+    covered=set(record.get('reviewedCommits',{})) | set(state.get('worktreeCommits',[]))
     commits=''.join(line+'\n' for line in commits.splitlines() if line.split(' ',1)[0] not in covered)
+    from project_worktrees import review_trees, recorded_stamps, drop_recorded
+    saved=recorded_stamps(record)
+    if saved and working:
+        top=git(project,'rev-parse','--show-toplevel',check=False)
+        if top.returncode==0:working=drop_recorded(working,Path(top.stdout.strip()),saved)
+    worktrees,tree_state=review_trees(project,state,record,head,covered,working_stamps,saved)
     reviewed = record.get('reviewedThreads', {})
     pending = [{**{k:t[k] for k in ['id','title','updated_at','archived']}, 'reviewedUntil':reviewed.get(t['id'], 0)} for t in threads if t['updated_at'] > reviewed.get(t['id'], 0)]
     pending.sort(key=lambda t: (t['updated_at'], t['id']))
@@ -274,14 +292,14 @@ def changes(data_dir, project, threads):
     previous = state.get('resources', {})
     resources = {key: observed[key] if key in observed else False for key in sorted(observed.keys() | previous.keys()) if key not in observed or key not in previous or observed.get(key) != previous.get(key)}
     return {'baseline': base, 'head': head, 'initialReview': not bool(state), 'commits': commits,
-            'workingTree': working, 'changedResources': resources, 'pendingThreads': pending,
+            'worktrees':worktrees,'worktreeState':tree_state,'workingTree': working, 'changedResources': resources, 'pendingThreads': pending,
             'inventoryPending': bool(state) and not state.get('inventoryReviewed',False),
             'recordChanged': bool(git(project,'status','--porcelain','--',str(path),check=False).stdout) or state.get('legacy',False),
             'recordPath': str(path), 'revision': revision(path)}
 
 
 def has_changes(delta):
-    return any(delta.get(key) for key in ['commits', 'workingTree', 'changedResources', 'pendingThreads', 'recordChanged','inventoryPending','deliveryGaps'])
+    return any(delta.get(key) for key in ['commits', 'workingTree', 'changedResources', 'pendingThreads', 'recordChanged','inventoryPending','deliveryGaps','worktrees'])
 
 
 def prepare_batch(data_dir, project, threads, delivery_gaps=None):
@@ -296,6 +314,7 @@ def prepare_batch(data_dir, project, threads, delivery_gaps=None):
     batch.update(projectId=project['id'], batchId=str(uuid.uuid4()), targetHead=delta['head'], checkpointRevision=state_token(checkpoint_state(data_dir,project)),
                  checkpointBaseline=baseline_token(checkpoint_state(data_dir,project)),
                  commits=delta['commits'].splitlines(), pendingThreads=delta['pendingThreads'],deliveryGaps=delta['deliveryGaps'],
+                 worktrees=delta['worktrees'],worktreeState=delta['worktreeState'],
                  workingTree=delta['workingTree'], changedResources=delta['changedResources'],
                  initialFiles=project_files(project) if delta['initialReview'] or delta['inventoryPending'] else [])
     folder = Path(data_dir)/'review-batches';folder.mkdir(exist_ok=True)
@@ -337,7 +356,7 @@ def commit_record(project, message):
     return git(project,'rev-parse','HEAD').stdout.strip()
 
 
-def checkpoint(data_dir, project, expected_revision, message, expected_head, *, batch_id=None, complete=False, initial_review_complete=False):
+def checkpoint(data_dir, project, expected_revision, message, expected_head, *, batch_id=None, complete=False, initial_review_complete=False, legacy_reviews=None):
     path=record_path(project)
     with locked(project):
         if revision(path)!=expected_revision:raise ValueError('记录已变化，请确认后再保存检查点。')
@@ -353,6 +372,10 @@ def checkpoint(data_dir, project, expected_revision, message, expected_head, *, 
                 raise ValueError('整理位置已变化，请重新获取增量。')
             if expected_head!=current and not (expected_head is None and batch['initialReview']) and (not expected_head or git(project,'merge-base','--is-ancestor',expected_head,'HEAD',check=False).returncode):
                 raise ValueError('Git 历史已变化，请重新核对整理范围。')
+            for tree in batch.get('worktrees',[]):
+                legacy=tree.get('legacyRecord')
+                if legacy and not (isinstance(legacy_reviews,dict) and isinstance(legacy_reviews.get(legacy['digest']),str) and legacy_reviews[legacy['digest']].strip()):
+                    raise ValueError('请先合并旧工作树记录或记录待确认差异，再提交 legacyReviews：'+tree['path'])
             for thread in batch['pendingThreads']:
                 if record.get('reviewedThreads',{}).get(thread['id'],0)<thread['updated_at']:
                     raise ValueError('本次仍有未登记已查看的对话，不推进整理位置。')
@@ -373,6 +396,15 @@ def checkpoint(data_dir, project, expected_revision, message, expected_head, *, 
             if key not in resources:resources[key]=value
         state={'initialized':True,'inventoryReviewed':True,'commit':expected_head,'working':working,'resources':resources,
                'updatedAt':int(time.time()),'lastScope':batch_id,'branch':git(project,'branch','--show-current').stdout.strip()}
+        state['worktrees']=(batch or {}).get('worktreeState',previous.get('worktrees',{}))
+        if batch:
+            for tree in batch.get('worktrees',[]):
+                if legacy:=tree.get('legacyRecord'):
+                    state['worktrees'][tree['path']]['legacyReview']=legacy_reviews[legacy['digest']]
+        covered=set(previous.get('worktreeCommits',[]))
+        for tree in (batch or {}).get('worktrees',[]):
+            covered.update(line.split(' ',1)[0] for line in tree['commits'])
+        state['worktreeCommits']=sorted(covered)
         original=path.read_bytes()
         record['reviewState']=state
         write_record(path,record)
@@ -421,14 +453,14 @@ def scope_summary(data_dir, batch):
     if 'batchId' not in batch:return batch
     return {key:batch[key] for key in ['batchId','head','baseline','targetHead','revision','initialReview','inventoryPending']} | {
         'scopePath':str(Path(data_dir)/'review-batches'/(batch['batchId']+'.json')),
-        'counts':{key:len(batch.get(key,[])) for key in ['commits','pendingThreads','workingTree','changedResources','initialFiles','deliveryGaps']}}
+        'counts':{key:len(batch.get(key,[])) for key in ['commits','pendingThreads','workingTree','changedResources','initialFiles','deliveryGaps','worktrees']}}
 
 
 def scope_page(data_dir, project, args):
     batch=read_batch(data_dir,args['batchId'])
     if batch['projectId']!=project['id']:raise ValueError('清单不属于当前项目。')
     kind=args.get('kind','pendingThreads')
-    if kind not in {'commits','pendingThreads','workingTree','changedResources','initialFiles','deliveryGaps'}:raise ValueError('无效的清单类型。')
+    if kind not in {'commits','pendingThreads','workingTree','changedResources','initialFiles','deliveryGaps','worktrees'}:raise ValueError('无效的清单类型。')
     offset=int(args.get('offset',0));limit=int(args.get('limit',20))
     if offset<0 or not 1<=limit<=100:raise ValueError('无效的分页参数。')
     source=batch.get(kind,[]);items=list(source.items()) if isinstance(source,dict) else source

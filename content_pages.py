@@ -76,7 +76,7 @@ def read_page(data_dir, project, *, card_id=None):
                 resource['effectiveAdoption']='review' if resource['versionChanged'] or resource['versionUnverified'] else 'accepted'
             else:resource['effectiveAdoption']=resource.get('adoption','review')
         card['resources'].sort(key=lambda r:r['sortTime'],reverse=True)
-    if page.get('reviewState'):page['reviewState']={k:v for k,v in page['reviewState'].items() if k not in {'working','resources'}}
+    if page.get('reviewState'):page['reviewState']={k:v for k,v in page['reviewState'].items() if k not in {'working','resources','worktrees','worktreeCommits'}}
     page.update(revision=revision(path),recordPath=str(path))
     return page
 

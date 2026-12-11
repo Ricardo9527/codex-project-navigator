@@ -1,19 +1,32 @@
 """Explicit result registration and version-bound adoption."""
 import hashlib
 import json
+from datetime import datetime
 from pathlib import Path
 import project_records as records
 from content_pages import resource_path
 from file_versions import fingerprint, version_stamp
 
 
-def register(project, args):
+def register(project, args, hub=None):
     path=Path(args['path']).expanduser().resolve()
     if not path.is_file():raise ValueError('请选择一个实际文件。')
     record=json.loads(records.record_path(project).read_text())
     card=next((c for c in record['cards'] if c['id']==args['cardId']),None)
     if not card:raise ValueError('找不到卡片。')
     root=Path(project['path']).resolve()
+    if hub is not None:
+        from daily_records import _attach
+        from project_worktrees import project_checkout
+        checkout=project_checkout(project,path.parent)
+        if path.is_relative_to(checkout) and hub.owner(str(path.parent))==project['id']:
+            origin={'sourceType':'import','reason':'用户登记文件'}
+            asset={'id':hashlib.sha256(str(path).encode()).hexdigest()[:24],'path':str(path),
+                   'deliveredAt':datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(),'origin':origin}
+            rid=_attach(hub,project,record,card,asset,args.get('label'),checkout)
+            resource=next(r for r in card['resources'] if r['id']==rid)
+            resource['sourceDeclaration']={'type':'import','reason':origin['reason']}
+            return records.save(project,record,args['expectedRevision'],'user',allow_external=True)
     if path.is_relative_to(root):source='project';pointer=str(path.relative_to(root))
     else:
         if args.get('external') is not True:raise ValueError('请明确确认登记这个项目外文件。')
@@ -60,7 +73,8 @@ def register_delivery(hub, project, args):
     record=json.loads(records.record_path(project).read_text())
     card=next(c for c in record['cards'] if c['id']==args['cardId'])
     if not any(s['id']==args['threadId'] for s in card['sources']):raise ValueError('请先确认成果与卡片的来源关系。')
-    attach_delivery(project,record,card,asset,args.get('label'))
+    from daily_records import _attach
+    _attach(hub,project,record,card,asset,args.get('label'))
     return records.save(project,record,args['expectedRevision'],allow_external=True)
 
 

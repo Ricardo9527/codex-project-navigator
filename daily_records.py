@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import tempfile
+import project_worktrees as trees
 import uuid
 import conversation_assets
 import project_records as records
@@ -58,7 +60,7 @@ def _filter_assets(hub, project, record, assets, since):
             changed=(bool(saved) and digest not in saved) or (not saved and previous is not None and previous!=[stat.st_size,stat.st_mtime_ns])
             if changed:break
             if saved or previous==[stat.st_size,stat.st_mtime_ns]:matched=(card,resource);break
-        if recent and digest and not matched and not changed:
+        if recent and digest and not matched and not changed and trees.counterpart(path)==path:
             for card,resource,target in by_size.get(path.stat().st_size,[]):
                 if target!=path and cached_fingerprint(hub,target)==digest:
                     matched=(card,resource);break
@@ -80,10 +82,11 @@ def prepare(hub, project, args):
         require_delivery(hub,scope['threadId'],args.get('callerThreadId'))
     else:
         require_delivery(hub,args['threadId'],args.get('callerThreadId'))
-        records.ensure(project)
-        path=records.record_path(project);record=json.loads(path.read_text())
         thread=hub.thread(args['threadId'])
         if hub.owner(thread['cwd'],thread['project_id'])!=project['id']:raise ValueError('对话不属于当前项目。')
+        records.ensure(project)
+        path=records.record_path(project);record=json.loads(path.read_text())
+        checkout=trees.project_checkout(project,thread['cwd'])
         requested=set(args.get('cardIds',[]))
         if args.get('cardId'):requested.add(args['cardId'])
         selected_cards=[_card_view(c) for c in record['cards'] if c['id'] in requested]
@@ -108,7 +111,8 @@ def prepare(hub, project, args):
             repairs=[];skipped=0
         else:assets,repairs,skipped=_filter_assets(hub,project,record,assets,since)
         scope={'scopeId':str(uuid.uuid4()),'projectId':project['id'],'threadId':thread['id'],
-               'threadTitle':thread['title'],'reviewedUntil':since,'updated_at':until,
+               'worktreePath':str(checkout),'worktreeHead':records.git({'path':str(checkout)},'rev-parse','--verify','HEAD',check=False).stdout.strip(),
+               'worktreeBranch':records.git({'path':str(checkout)},'branch','--show-current',check=False).stdout.strip(),'threadTitle':thread['title'],'reviewedUntil':since,'updated_at':until,
                'categories':record['categories'],'card':_card_view(selected) if selected else None,'selectedCards':selected_cards,
                'cards':[{'id':c['id'],'title':c['title'],'categoryIds':c['categoryIds']} for c in record['cards']],
                'fileOrigins':file_origins,'assets':assets,'matchedDeliveries':repairs,'skippedRegistered':skipped,'sourceLinksToAdd':len(repairs)}
@@ -146,23 +150,48 @@ def _match_file(hub, project, record, card, path):
     return None
 
 
-def _attach(hub, project, record, card, asset, label):
+def _attach(hub, project, record, card, asset, label, checkout=None):
     source=Path(asset['path']).resolve()
     if not source.is_file():raise ValueError('本次成果文件不存在：'+str(source))
-    existing=_match_file(hub,project,record,card,source)
+    root=Path(project['path']).resolve()
+    file_tree=trees.project_checkout(project,source.parent)
+    in_tree=source.is_relative_to(file_tree) and hub.owner(str(source.parent))==project['id']
+    provenance=trees.delivery_source(file_tree if in_tree else checkout or root,source,
+                                     asset.get('deliveredAt') if asset['origin'].get('itemId') else None)
     original=deepcopy(asset)
+    if provenance:
+        original['origin']={**original['origin'],'worktree':provenance}
+    asset=original
+    linked=file_tree!=root and in_tree
+    generated=source.is_relative_to((Path.home()/'.codex/generated_images').resolve())
+    initial_stamp=version_stamp(source)
+    digest=cached_fingerprint(hub,source)
+    snapshot=linked or (in_tree and trees.has_linked_checkouts(file_tree))
+    if snapshot or generated:
+        # Content-addressed storage survives checkout removal and deduplicates across cards.
+        folder=root/('.project-library/deliveries' if snapshot else 'assets/deliveries')
+        target=(folder/digest[7:9]/(digest[7:]+source.suffix)).resolve()
+        if not target.is_relative_to(root):raise ValueError('成果目录越出项目。')
+        target.parent.mkdir(parents=True,exist_ok=True)
+        if not target.exists():
+            with tempfile.NamedTemporaryFile(dir=target.parent,delete=False) as f:
+                temp=Path(f.name)
+            try:
+                shutil.copyfile(source,temp)
+                if fingerprint(temp)!=digest:raise ValueError('复制时源文件已变化，请重新登记。')
+                temp.replace(target)
+            finally:temp.unlink(missing_ok=True)
+        elif cached_fingerprint(hub,target)!=digest:raise ValueError('已保存的成果副本内容已改变。')
+        asset={**original,'id':original['id']+'-'+digest[7:19],'path':str(target)}
+        existing=next((r for r in card['resources'] if resource_path(project,r,record)==target),None)
+        if existing is None and in_tree and not linked:
+            existing=next((r for r in card['resources'] if resource_path(project,r,record)==source),None)
+            if existing:
+                existing.update(path=str(target.relative_to(root)),source='project')
+    else:
+        existing=_match_file(hub,project,record,card,source)
     if existing is None:
-        # Preserve explicitly selected generated results in a stable project directory.
-        if source.is_relative_to((Path.home()/'.codex/generated_images').resolve()):
-            target=Path(project['path'])/'assets/deliveries'/card['id']/(asset['id']+'-'+cached_fingerprint(hub,source)[7:19]+source.suffix)
-            target=target.resolve()
-            if not target.is_relative_to(Path(project['path']).resolve()):raise ValueError('成果目录越出项目。')
-            target.parent.mkdir(parents=True,exist_ok=True)
-            if target.exists() and fingerprint(target)!=cached_fingerprint(hub,source):
-                raise ValueError('成果副本已有不同内容：'+str(target))
-            if not target.exists():shutil.copy2(source,target)
-            asset={**asset,'id':asset['id']+'-'+cached_fingerprint(hub,source)[7:19],'path':str(target)}
-        existing=attach_delivery(project,record,card,asset,label)
+        existing=attach_delivery(project,record,card,asset,label or source.stem)
     else:
         existing.setdefault('deliveries',[])
         old_origin=existing.get('origin')
@@ -174,10 +203,12 @@ def _attach(hub, project, record, card, asset, label):
                 datetime.fromisoformat(original['deliveredAt'].replace('Z','+00:00')) >=
                 datetime.fromisoformat(previous_time.replace('Z','+00:00'))):
             existing.update(origin=original['origin'],deliveredAt=original['deliveredAt'])
-    delivery={'assetId':original['id'],'path':original['path'],'origin':original['origin'],
-              'deliveredAt':original['deliveredAt'],'fingerprint':cached_fingerprint(hub,source)}
+    stat=source.stat()
+    if version_stamp(source)!=initial_stamp:raise ValueError('成果在登记期间已变化，请重新准备。')
+    delivery={'fileStamp':[stat.st_size,stat.st_mtime_ns],'assetId':original['id'],'path':original['path'],'origin':original['origin'],
+              'deliveredAt':original['deliveredAt'],'fingerprint':digest}
     entries=existing.setdefault('deliveries',[])
-    if not any(d.get('assetId')==delivery['assetId'] and d.get('fingerprint')==delivery['fingerprint'] for d in entries):entries.append(delivery)
+    if not any(d.get('assetId')==delivery['assetId'] and d.get('fingerprint')==delivery['fingerprint'] and d.get('origin')==delivery['origin'] for d in entries):entries.append(delivery)
     return existing['id']
 
 
@@ -191,7 +222,6 @@ def submit(hub, project, args):
     if not isinstance(updates,list):raise ValueError('updates 必须是数组；无卡片变化可填 []。')
     digest=hashlib.sha256(json.dumps({k:v for k,v in args.items() if k not in {'projectId','callerThreadId'}},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     thread=hub.thread(scope['threadId'])
-    if hub.owner(thread['cwd'],thread['project_id'])!=project['id']:raise ValueError('对话不属于当前项目。')
     assets={a['id']:a for a in scope['assets']}
     path=records.record_path(project)
     with records.locked(project):
@@ -200,6 +230,16 @@ def submit(hub, project, args):
         if prior:
             if prior['digest']!=digest:raise ValueError('此表单已提交；修改内容请重新准备表单。')
             return {'saved':True,'replayed':True,'cardIds':prior['cardIds'],'revision':records.revision(path)}
+        if hub.owner(thread['cwd'],thread['project_id'])!=project['id']:raise ValueError('对话不属于当前项目。')
+        checkout=trees.project_checkout(project,thread['cwd'])
+        if scope.get('worktreePath',str(checkout))!=str(checkout):
+            raise ValueError('工作树已变化，请重新准备表单。')
+        if 'worktreeHead' in scope and (args.get('commits') or any(u.get('files') or u.get('deliveries') for u in updates)):
+            source_project={'path':str(checkout)}
+            if scope['worktreeBranch']!=records.git(source_project,'branch','--show-current',check=False).stdout.strip() or scope['worktreeHead']!=records.git(source_project,'rev-parse','--verify','HEAD',check=False).stdout.strip():
+                raise ValueError('准备后工作树已切换版本，请重新准备表单。')
+        known_checkout=Path(thread['cwd']).resolve().is_relative_to(checkout)
+        if not known_checkout and args.get('commits'):raise ValueError('来源工作树已不可定位，无法验证提交。')
         current=record.get('reviewedThreads',{}).get(scope['threadId'],0)
         if coverage_mode=='complete' and current!=scope['reviewedUntil']:
             raise ValueError('聊天处理位置已变化，请重新准备表单；本次未保存。')
@@ -240,11 +280,13 @@ def submit(hub, project, args):
                 if version_stamp(asset['path'])!=asset['preparedStamp']:raise ValueError('交付文件在准备表单后已变化，请重新准备。')
                 if not all(origin.get(k) for k in ['threadId','turnId','itemId']):
                     raise ValueError('本次交付缺少消息定位，请使用 files 登记并明确来源缺失原因。')
-                resource_ids.append(_attach(hub,project,record,card,asset,delivery.get('label')))
+                resource_ids.append(_attach(hub,project,record,card,asset,delivery.get('label'),checkout))
             for item in update.get('files',[]):
-                source=(Path(project['path'])/Path(item['path']).expanduser()).resolve()
+                value=Path(item['path']).expanduser()
+                if not value.is_absolute() and not known_checkout:raise ValueError('来源工作树已不可定位，请提供真实文件绝对路径。')
+                source=(checkout/value).resolve()
                 if not source.is_file():raise ValueError('导入文件不存在：'+str(source))
-                if not source.is_relative_to(Path(project['path']).resolve()) and item.get('external') is not True:
+                if item.get('external') is not True and hub.owner(str(source.parent))!=project['id']:
                     raise ValueError('导入外部文件需明确 external=true。')
                 delivery=scope.get('fileOrigins',{}).get(str(source))
                 if delivery:
@@ -253,14 +295,14 @@ def submit(hub, project, args):
                     published=datetime.fromisoformat(delivery['deliveredAt'].replace('Z','+00:00'))
                     # A path reused for a newer, undelivered version is an import.
                     if source.stat().st_mtime <= published.timestamp():
-                        resource_ids.append(_attach(hub,project,record,card,delivery,item.get('label')))
+                        resource_ids.append(_attach(hub,project,record,card,delivery,item.get('label'),checkout))
                         continue
                 if not item.get('sourceReason','').strip():raise ValueError('导入文件需填写来源说明 sourceReason。')
                 # Imported files have a declared source, not a fabricated chat message.
                 asset={'id':hashlib.sha256(str(source).encode()).hexdigest()[:24],'path':str(source),
                        'deliveredAt':datetime.fromtimestamp(source.stat().st_mtime).astimezone().isoformat(),
                        'origin':{'threadId':thread['id'],'sourceType':'import','reason':item['sourceReason']}}
-                rid=_attach(hub,project,record,card,asset,item.get('label'))
+                rid=_attach(hub,project,record,card,asset,item.get('label'),checkout)
                 resource=next(r for r in card['resources'] if r['id']==rid)
                 resource['sourceDeclaration']={'type':'import','reason':item['sourceReason']}
                 resource_ids.append(rid)
@@ -277,7 +319,7 @@ def submit(hub, project, args):
             if not all(resource.get('origin',{}).get(k) for k in ['threadId','turnId','itemId']):
                 resource.update(origin=asset['origin'],deliveredAt=asset['deliveredAt'])
             if card['id'] not in changed:changed.append(card['id'])
-        coverage={'cardIds':list(dict.fromkeys(changed)),'commits':args.get('commits',[])}
+        coverage={'worktreePath':str(checkout),'cardIds':list(dict.fromkeys(changed)),'commits':args.get('commits',[])}
         if coverage_mode=='complete':
             coverage['thread']={'id':thread['id'],'reviewedUntil':scope['reviewedUntil'],'updated_at':scope['updated_at']}
         receipts=record.setdefault('dailyReceipts',{})

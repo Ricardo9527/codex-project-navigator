@@ -128,6 +128,7 @@ def update(hub, project, action, args):
                 original=records.read_batch(hub.data_dir,job['batchId'])
                 record=json.loads(records.record_path(project).read_text())
                 if (original['projectId']!=project['id'] or original['head']!=checkpoint.get('commit')
+                    or any(checkpoint.get('worktrees',{}).get(t['path'])!=original.get('worktreeState',{}).get(t['path']) for t in original.get('worktrees',[]))
                     or checkpoint['updatedAt']<job['startedAt']
                     or any(record.get('reviewedThreads',{}).get(t['id'],0)<t['updated_at'] for t in original['pendingThreads'])
                     or not set(original['workingTree'])<=set(checkpoint.get('working',{}))
