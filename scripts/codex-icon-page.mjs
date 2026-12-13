@@ -5,7 +5,7 @@ export function dockPreferenceExpression(value,{early=false,refresh=false}={}){
   if(!${early}&&(document.readyState!=='complete'||!document.querySelector('[data-app-shell-main-surface],nav[data-app-navigation-rail]')))return false;
   const key='dock-icon-preference',value=${JSON.stringify(value)};
   if(window.electronBridge.getSentryInitOptions&&window.electronBridge.getSentryInitOptions()==null)return false;
-  const userAgent=await window.electronBridge.getDesktopUserAgent?.();
+  const userAgent=window.electronBridge.desktopUserAgent??await window.electronBridge.getDesktopUserAgent?.();
   const runtimeModule=${JSON.stringify([
    ['26.1103.41825','348410.46c6a64506.js'],
    ['26.1103.60933','348410.fcfef000d0.js'],
@@ -16,6 +16,7 @@ export function dockPreferenceExpression(value,{early=false,refresh=false}={}){
    ['26.1123.101703','348410.edd33fd3e8.js'],
    ['26.1201.41126','348410.747e20d74f.js'],
    ['26.1204.51411','348410.9d4100e689.js'],
+   ['26.1209.41427','348410.ea3d945f39.js'],
   ])}.find(([version])=>userAgent?.startsWith('Codex Desktop/'+version+' '))?.[1];
   if(runtimeModule){
    if(document.readyState!=='complete'||!document.querySelector('[data-app-shell-main-surface],nav[data-app-navigation-rail]'))return false;

@@ -74,8 +74,9 @@
   const {u:appScope}=load('OWtl');
   const {V:rpcForHost}=load('Dgwo');
   const runtime=entrance.split('/').at(-1);
-  const directScope=runtime==='348410.9d4100e689.js';
-  const scopeSupport=directScope?{scopeFromFrame:load('Af2Q').GB}:{n7t:load('Nmf8').T};
+  const currentBuild=runtime==='348410.ea3d945f39.js';
+  const directScope=currentBuild||runtime==='348410.9d4100e689.js';
+  const scopeSupport=directScope?{scopeFromFrame:load(currentBuild?'oRPZ':'Af2Q').GB}:{n7t:load('Nmf8').T};
   if(kind==='maintenance'&&!reuseThreadId){
    const chunks={
     '348410.1a97dde15f.js':[783456,475196],
@@ -85,6 +86,7 @@
     '348410.edd33fd3e8.js':[992177,337991],
     '348410.747e20d74f.js':[992177,325804],
     '348410.9d4100e689.js':[992177,402554],
+    '348410.ea3d945f39.js':[85188,992177,456011,355475,101307],
    }[runtime]??[783456,497066];
    await Promise.all(chunks.map(id=>load.e(id)));
   }
@@ -93,14 +95,14 @@
    draft:load('Q8aV').startNewConversation,
    create:kind==='maintenance'&&!reuseThreadId?load('eYlV').Nw:undefined,
    projects:async ()=>{
-    const {Q2Y,b9}=load(directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
+    const {Q2Y,b9}=load(currentBuild?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
     const {value}=await load('Wbxh').Ts(Q2Y.LOCAL_PROJECTS);
     return b9(value);
    },
   };
  }
  window.__projectNavigationPrepareDraft=async ({project,context,cardId,cardTitle,nativeProjectId,prompt,kind,maintenanceContextWindows,reuseThreadId})=>{
-  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(n.src))?.src;
+  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39)\.js$/.test(n.src))?.src;
   let shared,draft,create,projects;
   if(entrance){
    ({shared,draft,create,projects}=await bundledDraftActions(entrance,kind,reuseThreadId));

@@ -109,7 +109,10 @@ test('source adapter loads the relocated transcript module without requiring it 
  assert.throws(()=>select([...urls.slice(0,2),'app://-/assets/app-initial-unknown.js']),/需要适配/);
 });
 
-test('51411 reveals a stored source through the native signal registry',async()=>{
+for(const [version,runtime,scopeModule,hostModule] of [
+ ['51411','9d4100e689','Af2Q','tl5a'],
+ ['41427','ea3d945f39','oRPZ','Bl6U'],
+])test(`${version} reveals a stored source through the native signal registry`,async()=>{
  const {default:vm}=await import('node:vm');
  const source=await readFile(new URL('../web/native-source.js',import.meta.url),'utf8');
  const origin={threadId:'thread',turnId:'turn',itemId:'assistant-output'};
@@ -141,7 +144,7 @@ test('51411 reveals a stored source through the native signal registry',async()=
   async hydrateConversationSearchMatch(args){hydrated=args;},
  };
  const modules={
-  Af2Q:{GB(token,actualChain,node){
+  [scopeModule]:{GB(token,actualChain,node){
    assert.equal(token,routeToken);
    assert.equal(actualChain,chain);
    assert.equal(node,frame);
@@ -154,12 +157,12 @@ test('51411 reveals a stored source through the native signal registry',async()=
    Zg(doc,id){assert.equal(doc,document);return didReveal&&id===origin.itemId;},
   },
   Dgwo:{V(actualScope,hostId){assert.equal(actualScope,scope);assert.equal(hostId,'local');return rpc;}},
-  tl5a:{qX:host},
+  [hostModule]:{qX:host},
   nlNF:{x2:location},
  };
  const load=id=>{assert.ok(modules[id],id);return modules[id];};
  load.m=modules;
- const entrance='app://-/assets/348410.9d4100e689.js';
+ const entrance=`app://-/assets/348410.${runtime}.js`;
  const editor={checkVisibility:()=>true,__reactFiber$fixture:{tag:10,memoizedProps:{value:chain},return:null}};
  const document={querySelectorAll(selector){
   if(selector==='script[type="module"]')return [{src:entrance}];

@@ -15,6 +15,7 @@ const builds=[
  ['26.1123.101703','348410.edd33fd3e8.js','400187.2ef54b8a93.js'],
  ['26.1201.41126','348410.747e20d74f.js','710843.f4148803f3.js'],
  ['26.1204.51411','348410.9d4100e689.js','952782.9d28e6f4fa.js'],
+ ['26.1209.41427','348410.ea3d945f39.js','448563.52dbe3f1e8.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -26,7 +27,9 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const build=builds.find(([,runtime])=>assets[runtime]);
   assert.ok(build,'installed Rspack build requires a contract mapping');
   const [version,runtime,coreChunk]=build;
+  const currentBuild=version==='26.1209.41427';
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
+   '26.1209.41427':['992177.41761203ad.js','355475.604185835e.js','897228.632c8444fa.js',null,'688167.8c4d21496c.js','101307.721688009e.js'],
    '26.1204.51411':['992177.2cb5d39fab.js','402554.aa14975590.js','620656.1298e6f5b8.js','307320.a9436a8f07.js','681612.efa2ce9cc3.js'],
    '26.1201.41126':['992177.445bed4bad.js','325804.08c696aeed.js','766965.5c9c8179e0.js','307320.a9436a8f07.js','295258.ba9598ecdb.js'],
    '26.1123.101703':['992177.1d5062da47.js','337991.769b9ee7ca.js','992878.a005cf454b.js','307320.a9436a8f07.js','806683.b5a585f6a3.js'],
@@ -35,6 +38,9 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    '26.1106.51428':['783456.56be3fdcab.js','475196.19cfbf2397.js','514766.2d2f1ddc86.js','394447.49fa964b1a.js','129203.347da7d178.js'],
    '26.1111.21308':['992177.a875455706.js','559929.51467d90f1.js','956370.aff5cce818.js','940325.de6b1f51fb.js','129203.09e6251aee.js'],
   }[version]??['783456.a3b05bbbc0.js','497066.82fad48b12.js','189497.7105543924.js','906498.9a5baab08f.js','870386.51be716d6d.js'];
+  const creationDependencies=currentBuild?[
+   ['85188.a372e7396a.js','HVBu'],['456011.8e6bf86c62.js','PAzX'],
+  ]:[];
   async function read(entry){
    const buffer=await archive.read(entry);
    assert.equal(createHash('sha256').update(buffer).digest('hex'),entry.integrity.hash);
@@ -49,19 +55,30 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const loaderBinding=loader.match(/var ([\w$]+)=([\w$]+);[\s\S]*export\{\1 as __webpack_require__\}/)?.[2];
   assert.ok(loaderBinding,'native loader export');
   assert.ok(loader.includes(loaderBinding+'.m='),'native module registry');
-  for(const chunk of [prerequisite,creation,projectChunk].filter(Boolean)){
+  for(const chunk of [prerequisite,creation,projectChunk,...creationDependencies.map(([name])=>name)].filter(Boolean)){
    const [id,hash]=chunk.split('.');
    assert.ok(loader.includes(`${id}:"${hash}"`));
   }
   const core=await factories(coreChunk);
   const shared=await factories(sharedChunk);
-  const host=await factories(hostChunk);
+  const host=hostChunk?await factories(hostChunk):null;
   const maintenance=await factories(creation);
   const transcript=await factories(transcriptChunk);
   assert.match(String(core.Q8aV),/activeProject:[\s\S]*freshDraft:[\s\S]*startNewConversation:[\w$]+/);
   assert.match(String(shared.OWtl),/"AppScope"/);
-  const directScope=version==='26.1204.51411';
-  if(directScope){
+  const directScope=currentBuild||version==='26.1204.51411';
+  if(currentBuild){
+   for(const [chunk,module] of creationDependencies){
+    assert.equal(typeof (await factories(chunk))[module],'function');
+   }
+   assert.match(String(shared.UXNP),/\.GB\)/);
+   assert.match(String(shared.oRPZ),/GB:\(\)=>\w+\.G/);
+   assert.match(String(shared.X2O5),/G:\(\)=>function \w+\(t,n,\w+,[\s\S]*chain:n,resolve:\w+\.RM/);
+   assert.match(String(shared.mof0),/familyBindings:new Map/);
+   assert.match(String(core.Bl6U),/qX:\(\)=>\w+\.qX/);
+   assert.match(String(core.ds4y),/qX:\w+/);
+   assert.match(loader,/GaA7\(\w+,\w+,\w+\)\{[^}]*appServices:/);
+  }else if(directScope){
    assert.match(String(shared.Af2Q),/GB:\(\)=>\w+\.G/);
    assert.match(String(shared.kCjN),/G:\(\)=>function \w+\(t,n,a,[\s\S]*chain:n,resolve:\w+\.RM[\s\S]*node:a/);
   }else{
@@ -77,15 +94,15 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   }else{
    assert.match(String(route),/GD:\(\)=>([\w$]+)[\s\S]*\b\1=\(0,[\w.]+\)\("RouteScope"/);
   }
-  assert.match(String(core.tl5a),/qX:\(\)=>\w+\.qX/);
+  if(!currentBuild)assert.match(String(core.tl5a),/qX:\(\)=>\w+\.qX/);
   assert.match(String(shared.nlNF),/backKey:\w+\.pathname[\s\S]*x2:\w+/);
   assert.match(String(maintenance.eYlV),/kind:"creation"[\s\S]*Nw:async function[\s\S]*Unknown local project/);
   const projectHelpers=projectChunk?await factories(projectChunk):maintenance;
   assert.match(String(projectHelpers.f4th),/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
-  assert.match(String(host.GaA7),/appServices:/);
+  if(host)assert.match(String(host.GaA7),/appServices:/);
   assert.match(String(shared.RxZZ),/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
   if(directScope||version==='26.1201.41126'){
-   assert.ok(String(core.Wbxh).includes(directScope?'n("HYmQ")':'n("J6j4")'));
+   assert.ok(String(core.Wbxh).includes(currentBuild?'n("meUz")':directScope?'n("HYmQ")':'n("J6j4")'));
    assert.match(String(maintenance.eYlV),/rootPath:\w+\.rootPath/);
    assert.match(String(projectHelpers.f4th),/rootPaths\.includes\(t\)/);
   }
@@ -128,6 +145,8 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
 
 for(const [version,runtime] of builds)test(`${version} Dock waits for native settings and preserves forced refresh`,async()=>{
  const calls=[],settings={};
+ const userAgent=`Codex Desktop/${version} (Mac OS; arm64)`;
+ const versionBridge=version==='26.1209.41427'?{desktopUserAgent:userAgent}:{getDesktopUserAgent:()=>userAgent};
  const load=id=>({
   GaA7:{appServices:settings},
   RxZZ:{LA:async({key})=>{calls.push(['read',key]);return 'codex-system';},
@@ -137,8 +156,8 @@ for(const [version,runtime] of builds)test(`${version} Dock waits for native set
  const run=refresh=>vm.runInNewContext(
   dockPreferenceExpression('codex-system',{early:true,refresh}).replace(
    "import('app://-/assets/'+runtimeModule)",'loadFixture(runtimeModule)'),
-  {loadFixture:async name=>{assert.equal(name,runtime);return {__webpack_require__:load};},window:{electronBridge:{sendMessageFromView(){throw Error('legacy route');},
-   getDesktopUserAgent:()=> `Codex Desktop/${version} (Mac OS; arm64)`}},
+  {loadFixture:async name=>{assert.equal(name,runtime);return {__webpack_require__:load};},
+   window:{electronBridge:{sendMessageFromView(){throw Error('legacy route');},...versionBridge}},
    document:{readyState:'complete',querySelector:()=>({})}},
  );
  assert.equal(await run(true),false);

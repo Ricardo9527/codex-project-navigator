@@ -56,7 +56,7 @@ function nativeSourceModules(urls){
 }
 /* Reveal a registered source item through the installed transcript navigation API. */
 window.__projectNavigationRevealSource=async origin=>{
- const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(n.src))?.src;
+ const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39)\.js$/.test(n.src))?.src;
  const load=entrance?(await import(entrance)).__webpack_require__:null;
  let primary,shared,registry;
  if(!load){
@@ -73,11 +73,12 @@ window.__projectNavigationRevealSource=async origin=>{
    // The transcript registers the reveal handler when its route chunk mounts.
    if(!load.m.JhHS){await new Promise(resolve=>setTimeout(resolve,150));continue;}
    const {ch,mL,Zg}=load('JhHS');
-   const scopedFocus=/\/348410\.(?:35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(entrance);
+   const currentBuild=entrance.endsWith('/348410.ea3d945f39.js');
+   const scopedFocus=currentBuild||/\/348410\.(?:35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(entrance);
    primary={Ip:ch,Lp:scopedFocus?(id,behavior)=>mL(document,id,behavior):mL,Rp:scopedFocus?(id,behavior)=>Zg(document,id,behavior):Zg};
-   const scopeSupport=entrance.endsWith('/348410.9d4100e689.js')
+   const scopeSupport=currentBuild?{scopeFromFrame:load('oRPZ').GB}:entrance.endsWith('/348410.9d4100e689.js')
     ?{scopeFromFrame:load('Af2Q').GB}:{n7t:load('Nmf8').T};
-   shared={'t$':load(scopedFocus?'tSEg':'Oj9r').GD,lJt:load('Dgwo').V,Oj:load('tl5a').qX,XNt:load('nlNF').x2,...scopeSupport};
+   shared={'t$':load(scopedFocus?'tSEg':'Oj9r').GD,lJt:load('Dgwo').V,Oj:load(currentBuild?'Bl6U':'tl5a').qX,XNt:load('nlNF').x2,...scopeSupport};
   }
   if(!registry){
    // Capture the registry descriptor without registering a handler in the live thread.
