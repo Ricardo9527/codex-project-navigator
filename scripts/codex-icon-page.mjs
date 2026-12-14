@@ -17,12 +17,14 @@ export function dockPreferenceExpression(value,{early=false,refresh=false}={}){
    ['26.1201.41126','348410.747e20d74f.js'],
    ['26.1204.51411','348410.9d4100e689.js'],
    ['26.1209.41427','348410.ea3d945f39.js'],
-  ])}.find(([version])=>userAgent?.startsWith('Codex Desktop/'+version+' '))?.[1];
+   ['26.1212.21740','348410.bfe3bfaedb.js','L','$'],
+  ])}.find(([version])=>userAgent?.startsWith('Codex Desktop/'+version+' '));
   if(runtimeModule){
+   const [,entry,readExport='LA',writeExport='cz']=runtimeModule;
    if(document.readyState!=='complete'||!document.querySelector('[data-app-shell-main-surface],nav[data-app-navigation-rail]'))return false;
-   const {__webpack_require__:load}=await import('app://-/assets/'+runtimeModule);
+   const {__webpack_require__:load}=await import('app://-/assets/'+entry);
    if(!load.m.GaA7||!load('GaA7').appServices?.settings||!load.m.RxZZ)return false;
-   const {LA:read,cz:write}=load('RxZZ');
+   const {[readExport]:read,[writeExport]:write}=load('RxZZ');
    if(${refresh}||await read({key})!==value)await write({key},value);
    return true;
   }

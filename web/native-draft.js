@@ -74,9 +74,11 @@
   const {u:appScope}=load('OWtl');
   const {V:rpcForHost}=load('Dgwo');
   const runtime=entrance.split('/').at(-1);
-  const currentBuild=runtime==='348410.ea3d945f39.js';
-  const directScope=currentBuild||runtime==='348410.9d4100e689.js';
-  const scopeSupport=directScope?{scopeFromFrame:load(currentBuild?'oRPZ':'Af2Q').GB}:{n7t:load('Nmf8').T};
+  const build21740=runtime==='348410.bfe3bfaedb.js';
+  const build41427=runtime==='348410.ea3d945f39.js';
+  const directScope=build41427||runtime==='348410.9d4100e689.js';
+  const scopeSupport=build21740?{scopeFromFrame:load('kCjN').G}:
+   directScope?{scopeFromFrame:load(build41427?'oRPZ':'Af2Q').GB}:{n7t:load('Nmf8').T};
   if(kind==='maintenance'&&!reuseThreadId){
    const chunks={
     '348410.1a97dde15f.js':[783456,475196],
@@ -87,22 +89,25 @@
     '348410.747e20d74f.js':[992177,325804],
     '348410.9d4100e689.js':[992177,402554],
     '348410.ea3d945f39.js':[85188,992177,456011,355475,101307],
+    '348410.bfe3bfaedb.js':[85188,992177,311292,17382,153300],
    }[runtime]??[783456,497066];
    await Promise.all(chunks.map(id=>load.e(id)));
   }
   return {
    shared:{dJt:appScope,lJt:rpcForHost,...scopeSupport},
    draft:load('Q8aV').startNewConversation,
-   create:kind==='maintenance'&&!reuseThreadId?load('eYlV').Nw:undefined,
+   create:kind==='maintenance'&&!reuseThreadId?load('eYlV')[build21740?'N':'Nw']:undefined,
    projects:async ()=>{
-    const {Q2Y,b9}=load(currentBuild?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
-    const {value}=await load('Wbxh').Ts(Q2Y.LOCAL_PROJECTS);
-    return b9(value);
+    const catalog=load(build21740?'Y0tG':build41427?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
+    const globalState=load('Wbxh');
+    const key=(build21740?catalog.h6:catalog.Q2Y).LOCAL_PROJECTS;
+    const {value}=await globalState[build21740?'T':'Ts'](key);
+    return catalog[build21740?'CK':'b9'](value);
    },
   };
  }
  window.__projectNavigationPrepareDraft=async ({project,context,cardId,cardTitle,nativeProjectId,prompt,kind,maintenanceContextWindows,reuseThreadId})=>{
-  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39)\.js$/.test(n.src))?.src;
+  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb)\.js$/.test(n.src))?.src;
   let shared,draft,create,projects;
   if(entrance){
    ({shared,draft,create,projects}=await bundledDraftActions(entrance,kind,reuseThreadId));

@@ -112,7 +112,9 @@ test('source adapter loads the relocated transcript module without requiring it 
 for(const [version,runtime,scopeModule,hostModule] of [
  ['51411','9d4100e689','Af2Q','tl5a'],
  ['41427','ea3d945f39','oRPZ','Bl6U'],
+ ['21740','bfe3bfaedb','kCjN','Bl6U'],
 ])test(`${version} reveals a stored source through the native signal registry`,async()=>{
+ const build21740=version==='21740';
  const {default:vm}=await import('node:vm');
  const source=await readFile(new URL('../web/native-source.js',import.meta.url),'utf8');
  const origin={threadId:'thread',turnId:'turn',itemId:'assistant-output'};
@@ -144,21 +146,21 @@ for(const [version,runtime,scopeModule,hostModule] of [
   async hydrateConversationSearchMatch(args){hydrated=args;},
  };
  const modules={
-  [scopeModule]:{GB(token,actualChain,node){
+  [scopeModule]:{[build21740?'G':'GB'](token,actualChain,node){
    assert.equal(token,routeToken);
    assert.equal(actualChain,chain);
    assert.equal(node,frame);
    return scope;
   }},
-  tSEg:{GD:routeToken},
+  tSEg:{[build21740?'G':'GD']:routeToken},
   JhHS:{
-   ch(scoped,key,handler){scoped.resolve(registry,key).set(handler);},
-   mL:()=>false,
-   Zg(doc,id){assert.equal(doc,document);return didReveal&&id===origin.itemId;},
+   [build21740?'c':'ch'](scoped,key,handler){scoped.resolve(registry,key).set(handler);},
+   [build21740?'m':'mL']:()=>false,
+   [build21740?'Z':'Zg'](doc,id){assert.equal(doc,document);return didReveal&&id===origin.itemId;},
   },
   Dgwo:{V(actualScope,hostId){assert.equal(actualScope,scope);assert.equal(hostId,'local');return rpc;}},
-  [hostModule]:{qX:host},
-  nlNF:{x2:location},
+  [hostModule]:{[build21740?'q':'qX']:host},
+  nlNF:{[build21740?'x':'x2']:location},
  };
  const load=id=>{assert.ok(modules[id],id);return modules[id];};
  load.m=modules;
