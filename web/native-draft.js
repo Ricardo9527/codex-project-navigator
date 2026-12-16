@@ -36,19 +36,28 @@
   return desktop;
  }
  async function resolveDraftProject(project,projects,nativeProjectId,readMapping,getRpc){
-  const desktop=projects[project.desktopId||project.id];
-  if(!desktop||desktop.rootPaths[0]===project.path||!readMapping)
+  const registered=projects[project.desktopId||project.id];
+  if(registered?.rootPaths[0]===project.path||!readMapping)
    return resolveDesktopProject(project,projects);
-  // The desktop catalog can still hold the former root after a project move.
-  // Only override this draft when both native identities and the current root agree.
+
+  // Recover the current desktop ID even when a renamed project lost its cached alias.
   const mapping=await readMapping();
-  const ids=new Set(Object.entries(mapping||{}).filter(([host])=>host.startsWith('local:'))
-   .map(([,links])=>links?.[desktop.id]).filter(Boolean));
-  if(ids.size!==1||!ids.has(nativeProjectId))throw Error('项目身份已变化，请在项目导航重新选择该项目。');
+  const candidates=new Set();
+  for(const [host,links] of Object.entries(mapping||{})){
+   if(!host.startsWith('local:'))continue;
+   for(const [id,serverId] of Object.entries(links||{})){
+    if(serverId===nativeProjectId&&projects[id])candidates.add(id);
+   }
+  }
+  const [id]=candidates;
+  if(candidates.size!==1||Object.entries(mapping).some(([host,links])=>
+   host.startsWith('local:')&&links?.[id]&&links[id]!==nativeProjectId))
+   throw Error('无法唯一确认本机项目身份，请刷新项目导航后重试。');
   const {project:current}=await getRpc().sendRequest('project/read',{projectId:nativeProjectId});
   if(current?.id!==nativeProjectId||current.roots?.[0]?.path!==project.path)
    throw Error('项目根目录已变化，请刷新项目导航后重试。');
-  return {...desktop,workspaceRoot:project.path};
+  const desktop=projects[id];
+  return desktop.rootPaths[0]===project.path?desktop:{...desktop,workspaceRoot:project.path};
  }
  function nativeDraftOptions({project,context,cardTitle,prompt=''}){
   const attachment={id:crypto.randomUUID(),kind:'context',untrusted:true,sourceName:cardTitle,
@@ -109,19 +118,17 @@
    }[runtime]??[783456,497066];
    await Promise.all(chunks.map(id=>load.e(id)));
   }
+  const catalog=load(build21740?'Y0tG':build41427?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
+  const keys=build21740?catalog.h6:catalog.Q2Y;
+  const readState=load('Wbxh')[build21740?'T':'Ts'];
+  const mappingKey=keys.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST;
   return {
    shared:{dJt:appScope,lJt:rpcForHost,...scopeSupport},
    draft:load('Q8aV').startNewConversation,
    create:kind==='maintenance'&&!reuseThreadId?load('eYlV')[build21740?'N':'Nw']:undefined,
-   readMapping:build21740?async ()=>{
-    const key=load('Y0tG').h6.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST;
-    return (await load('Wbxh').T(key)).value;
-   }:undefined,
+   readMapping:mappingKey?async ()=>(await readState(mappingKey)).value:undefined,
    projects:async ()=>{
-    const catalog=load(build21740?'Y0tG':build41427?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
-    const globalState=load('Wbxh');
-    const key=(build21740?catalog.h6:catalog.Q2Y).LOCAL_PROJECTS;
-    const {value}=await globalState[build21740?'T':'Ts'](key);
+    const {value}=await readState(keys.LOCAL_PROJECTS);
     return catalog[build21740?'CK':'b9'](value);
    },
   };
@@ -150,9 +157,9 @@
    (scopeAccessor??=shared.n7t(shared.dJt,(_,{scope})=>scope)).resolve(scopeNode,chain);
   if(kind==='maintenance'&&reuseThreadId)return continueMaintenance(shared.lJt(scope,'local'),{project,prompt,reuseThreadId});
   const catalog=await projects(scope);
-  const desktopProject=kind==='maintenance'?resolveDesktopProject(project,catalog):
-   await resolveDraftProject(project,catalog,nativeProjectId,readMapping,()=>shared.lJt(scope,'local'));
+  const desktopProject=await resolveDraftProject(project,catalog,project.serverId||nativeProjectId,readMapping,()=>shared.lJt(scope,'local'));
   if(kind==='maintenance'){
+   if(desktopProject.workspaceRoot)throw Error('桌面项目目录仍指向旧路径，暂时无法在新目录创建整理对话。');
    if(typeof create!=='function')throw Error('当前 Codex 版本的整理任务自动启动入口需要适配。');
    return startMaintenance(scope,create,{project:{...desktopProject,path:project.path},prompt,maintenanceContextWindows},async cwd=>{const rpc=shared.lJt(scope,'local');const {config}=await rpc.sendRequest('config/read',{cwd,includeLayers:false});if(config.model)return config;const models=await rpc.sendRequest('model/list',{});const model=models.data.find(m=>m.isDefault)?.model;if(!model)throw Error('未能确认整理使用的模型，任务未启动。');return {...config,model};});
   }

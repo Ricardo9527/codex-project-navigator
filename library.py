@@ -109,11 +109,40 @@ class Library(Hub):
         with self.codex() as db:
             rows = db.execute('SELECT p.id,p.name,r.path FROM projects p JOIN project_roots r ON p.id=r.project_id WHERE r.position=0 ORDER BY p.position').fetchall()
         by_path = {os.path.realpath(p['path']): p for p in self.registry}
+        by_id = {p['id']: p for p in self.registry}
+        # Keep the project identity through moves, including when another project
+        # reuses its former directory. A linked checkout is not a move.
+        active = {r['id'] for r in rows}
+        current_roots = {os.path.realpath(r['path']) for r in rows}
+        by_server = {r['id']: by_id.get(r['id']) for r in rows}
+        for item in self.registry:
+            if item.get('serverId') in active:
+                by_server[item['serverId']] = item
+        reserved = {p['id'] for p in by_server.values() if p}
         aliases = {}
         registry = []
         for r in rows:
             root = os.path.realpath(r['path'])
-            p = {**by_path.get(root, {'id': r['id']}), 'name': r['name'], 'path': root}
+            prior = by_server[r['id']]
+            if prior is None:
+                candidate = by_path.get(root)
+                if candidate and candidate['id'] not in reserved:
+                    prior = candidate
+            if prior is None and root not in by_path:
+                # After restarting, a moved record can still carry its library ID.
+                path = Path(root)/'.project-library/record.json'
+                if path.is_file() and not (Path(root)/'.git').is_file():
+                    try:
+                        identity = json.loads(path.read_text()).get('projectId')
+                    except (OSError, ValueError, AttributeError):
+                        identity = None
+                    candidate = by_id.get(identity) if isinstance(identity,str) else None
+                    if candidate and identity not in reserved and os.path.realpath(candidate['path']) not in current_roots:
+                        prior = candidate
+            p = {**(prior or {'id':r['id']}), 'name':r['name'], 'path':root, 'serverId':r['id']}
+            if prior and os.path.realpath(prior['path']) != root:
+                p['previousPaths'] = list(dict.fromkeys([*prior.get('previousPaths',[]),prior['path']]))
+            reserved.add(p['id'])
             registry.append(p)
             aliases[r['id']] = p['id']
             if p.get('desktopId'):

@@ -186,6 +186,15 @@ test('a renamed workspace uses only the mapped local server project and its prim
  assert.equal(options.existingWorkspace.projectId,'desktop');
  assert.equal(options.activeProject.projectId,'desktop');
  assert.equal(catalog.desktop.rootPaths[0],'/old');
+ for(const desktopId of [undefined,'removed-id']){
+  const moved=await resolve({...project,desktopId});
+  assert.equal(moved.id,'desktop');
+  assert.equal(moved.workspaceRoot,'/new');
+ }
+ const duplicate={'local:/home':{desktop:'server',second:'server'}};
+ await assert.rejects(sandbox.resolveDraftProject(project,{...catalog,second:{id:'second',rootPaths:['/new']}},'server',async()=>duplicate,rpc),/身份/);
+ await assert.rejects(resolve(project,async()=>({'remote:/home':{desktop:'server'}})),/身份/);
+ await assert.rejects(resolve(project,async()=>({...await mapping(),'local:/other':{desktop:'other'}})),/身份/);
  await assert.rejects(resolve({...project,path:'/other'}),/根目录/);
  await assert.rejects(resolve(project,async()=>({'local:/home':{desktop:'different'}})),/身份/);
  assert.equal(await resolve({...project,path:'/old'},()=>{throw Error('unnecessary mapping lookup');}),catalog.desktop);

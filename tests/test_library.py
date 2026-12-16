@@ -64,6 +64,29 @@ class LibraryTests(unittest.TestCase):
         registry.write_text(json.dumps(projects))
         self.assertIsNone(Library(self.source, self.data).owner(old))
 
+    def test_move_keeps_desktop_alias_and_uses_current_server_root(self):
+        registry = self.data/'projects.json'
+        items = json.loads(registry.read_text())
+        items[0]['desktopId'] = 'desktop-project'
+        registry.write_text(json.dumps(items))
+        hub = Library(self.source,self.data)
+        hub.refresh_projects()
+        moved = self.root/'renamed'
+        moved.mkdir()
+        record = moved/'.project-library/record.json'
+        record.parent.mkdir()
+        record.write_text(json.dumps({'projectId':'a'}))
+        with sqlite3.connect(self.source) as db:
+            db.execute('UPDATE project_roots SET path=? WHERE project_id=?',(str(moved),'native'))
+        self.original = self.source.read_bytes()
+        for instance in (hub, Library(self.source,self.data)):
+            instance.refresh_projects()
+            project = instance.project('a')
+            self.assertEqual(project['path'],str(moved.resolve()))
+            self.assertEqual(project['serverId'],'native')
+            self.assertEqual(instance.aliases['desktop-project'],'a')
+            self.assertIn(self.project.resolve(),[Path(path).resolve() for path in project['previousPaths']])
+
     def test_desktop_identity_survives_live_refresh_and_opens_registered_project(self):
         from unittest.mock import patch
         registry = self.data/'projects.json'

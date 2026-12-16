@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -63,6 +64,17 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   for(const chunk of [prerequisite,creation,projectChunk,...creationDependencies.map(([name])=>name)].filter(Boolean)){
    const [id,hash]=chunk.split('.');
    assert.ok(loader.includes(`${id}:"${hash}"`));
+  }
+  if(build21740 || loader.includes('APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST:')){
+   const draftBridge=await readFile(new URL('../web/native-draft.js',import.meta.url),'utf8');
+   assert.match(draftBridge,/keys\.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST/);
+   assert.match(draftBridge,/existingWorkspace:\{projectId:project\.id,workspaceRoot:project\.workspaceRoot/);
+   assert.ok(loader.includes('app-server-project-id-by-legacy-project-id-by-host'));
+   if(build21740){
+    const composer=await factories('76875.5bbdb7c8fc.js');
+    assert.match(String(composer.z6Yf),/existingWorkspace\?\.projectId[\s\S]*existingWorkspaceRoot:/);
+    assert.match(String(composer.HSUP),/existingWorkspaceRoot\?\?[\s\S]*activeWorkspaceRoot:\w+,cwd:/);
+   }
   }
   const core=await factories(coreChunk);
   const shared=await factories(sharedChunk);
