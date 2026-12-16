@@ -165,3 +165,28 @@ test('a known shared preload identifies the draft build before initial is preloa
  assert.equal(build.draftExport,'P3');
  assert.throws(()=>select(['app://-/assets/app-shared-7815d5a1a42a.js','app://-/assets/app-initial-unknown.js']),/需要适配/);
 });
+
+test('a renamed workspace uses only the mapped local server project and its primary root',async()=>{
+ const source=await readFile(new URL('../web/native-draft.js',import.meta.url),'utf8');
+ const sandbox={crypto:{randomUUID:()=> 'context-id'}};
+ vm.createContext(sandbox);
+ vm.runInContext([functionSource(source,'resolveDesktopProject'),'async '+functionSource(source,'resolveDraftProject'),functionSource(source,'nativeDraftOptions')].join('\n'),sandbox);
+ const project={id:'library',desktopId:'desktop',path:'/new'};
+ const catalog={desktop:{id:'desktop',rootPaths:['/old','/other']}};
+ const mapping=async()=>({'local:/home':{desktop:'server'}});
+ const rpc=()=>({sendRequest:async(method,args)=>{
+  assert.equal(method,'project/read');
+  assert.equal(args.projectId,'server');
+  return {project:{id:'server',roots:[{path:'/new'},{path:'/other'}]}};
+ }});
+ const resolve=(p,links=mapping)=>sandbox.resolveDraftProject(p,catalog,'server',links,rpc);
+ const selected=await resolve(project);
+ const options=sandbox.nativeDraftOptions({project:selected,context:{text:'card'}});
+ assert.equal(options.existingWorkspace.workspaceRoot,'/new');
+ assert.equal(options.existingWorkspace.projectId,'desktop');
+ assert.equal(options.activeProject.projectId,'desktop');
+ assert.equal(catalog.desktop.rootPaths[0],'/old');
+ await assert.rejects(resolve({...project,path:'/other'}),/根目录/);
+ await assert.rejects(resolve(project,async()=>({'local:/home':{desktop:'different'}})),/身份/);
+ assert.equal(await resolve({...project,path:'/old'},()=>{throw Error('unnecessary mapping lookup');}),catalog.desktop);
+});

@@ -35,11 +35,27 @@
   if(!desktop?.rootPaths.includes(project.path))throw Error('卡片所属项目未在桌面项目目录中匹配到工作区：'+id+' · '+project.path);
   return desktop;
  }
+ async function resolveDraftProject(project,projects,nativeProjectId,readMapping,getRpc){
+  const desktop=projects[project.desktopId||project.id];
+  if(!desktop||desktop.rootPaths[0]===project.path||!readMapping)
+   return resolveDesktopProject(project,projects);
+  // The desktop catalog can still hold the former root after a project move.
+  // Only override this draft when both native identities and the current root agree.
+  const mapping=await readMapping();
+  const ids=new Set(Object.entries(mapping||{}).filter(([host])=>host.startsWith('local:'))
+   .map(([,links])=>links?.[desktop.id]).filter(Boolean));
+  if(ids.size!==1||!ids.has(nativeProjectId))throw Error('项目身份已变化，请在项目导航重新选择该项目。');
+  const {project:current}=await getRpc().sendRequest('project/read',{projectId:nativeProjectId});
+  if(current?.id!==nativeProjectId||current.roots?.[0]?.path!==project.path)
+   throw Error('项目根目录已变化，请刷新项目导航后重试。');
+  return {...desktop,workspaceRoot:project.path};
+ }
  function nativeDraftOptions({project,context,cardTitle,prompt=''}){
   const attachment={id:crypto.randomUUID(),kind:'context',untrusted:true,sourceName:cardTitle,
    server:'project-navigator-flow',composerLabel:cardTitle,composerAttachmentLayout:'pill',
    content:[{type:'text',text:context.text}]};
-  return {activeProject:{projectId:project.id,projectKind:'local'},freshDraft:true,
+  const workspace=project.workspaceRoot?{existingWorkspace:{projectId:project.id,workspaceRoot:project.workspaceRoot}}:{};
+  return {...workspace,activeProject:{projectId:project.id,projectKind:'local'},freshDraft:true,
    prefillComposerMode:'local',prefillMcpAppAttachments:[attachment],prefillPrompt:prompt};
  }
  async function startMaintenance(scope,create,{project,prompt,maintenanceContextWindows},readConfig){
@@ -97,6 +113,10 @@
    shared:{dJt:appScope,lJt:rpcForHost,...scopeSupport},
    draft:load('Q8aV').startNewConversation,
    create:kind==='maintenance'&&!reuseThreadId?load('eYlV')[build21740?'N':'Nw']:undefined,
+   readMapping:build21740?async ()=>{
+    const key=load('Y0tG').h6.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST;
+    return (await load('Wbxh').T(key)).value;
+   }:undefined,
    projects:async ()=>{
     const catalog=load(build21740?'Y0tG':build41427?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
     const globalState=load('Wbxh');
@@ -108,9 +128,9 @@
  }
  window.__projectNavigationPrepareDraft=async ({project,context,cardId,cardTitle,nativeProjectId,prompt,kind,maintenanceContextWindows,reuseThreadId})=>{
   const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb)\.js$/.test(n.src))?.src;
-  let shared,draft,create,projects;
+  let shared,draft,create,projects,readMapping;
   if(entrance){
-   ({shared,draft,create,projects}=await bundledDraftActions(entrance,kind,reuseThreadId));
+   ({shared,draft,create,projects,readMapping}=await bundledDraftActions(entrance,kind,reuseThreadId));
   }else{
    const urls=[...document.querySelectorAll('link[rel="modulepreload"]')].map(n=>n.href);
    const modules=nativeModules(urls);
@@ -129,7 +149,9 @@
   const scope=shared.scopeFromFrame?shared.scopeFromFrame(shared.dJt,chain,scopeNode):
    (scopeAccessor??=shared.n7t(shared.dJt,(_,{scope})=>scope)).resolve(scopeNode,chain);
   if(kind==='maintenance'&&reuseThreadId)return continueMaintenance(shared.lJt(scope,'local'),{project,prompt,reuseThreadId});
-  const desktopProject=resolveDesktopProject(project,await projects(scope));
+  const catalog=await projects(scope);
+  const desktopProject=kind==='maintenance'?resolveDesktopProject(project,catalog):
+   await resolveDraftProject(project,catalog,nativeProjectId,readMapping,()=>shared.lJt(scope,'local'));
   if(kind==='maintenance'){
    if(typeof create!=='function')throw Error('当前 Codex 版本的整理任务自动启动入口需要适配。');
    return startMaintenance(scope,create,{project:{...desktopProject,path:project.path},prompt,maintenanceContextWindows},async cwd=>{const rpc=shared.lJt(scope,'local');const {config}=await rpc.sendRequest('config/read',{cwd,includeLayers:false});if(config.model)return config;const models=await rpc.sendRequest('model/list',{});const model=models.data.find(m=>m.isDefault)?.model;if(!model)throw Error('未能确认整理使用的模型，任务未启动。');return {...config,model};});
