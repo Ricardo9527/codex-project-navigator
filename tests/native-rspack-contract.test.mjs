@@ -18,6 +18,8 @@ const builds=[
  ['26.1204.51411','348410.9d4100e689.js','952782.9d28e6f4fa.js'],
  ['26.1209.41427','348410.ea3d945f39.js','448563.52dbe3f1e8.js'],
  ['26.1212.21740','348410.bfe3bfaedb.js','785732.4ce485c45f.js'],
+ ['26.1215.22330','348410.5489b060c7.js','749749.7467f067ef.js'],
+ ['26.1215.41732','348410.00c1bec4ea.js','749749.26d6a92a2e.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -30,8 +32,12 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   assert.ok(build,'installed Rspack build requires a contract mapping');
   const [version,runtime,coreChunk]=build;
   const build21740=version==='26.1212.21740';
+  const build1215=version.startsWith('26.1215.');
+  const shortExports=build21740||build1215;
   const build41427=version==='26.1209.41427';
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
+   '26.1215.22330':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.214c9f7121.js',null,'823294.5b0fa20065.js','337632.2a5728e556.js'],
+   '26.1215.41732':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.21c3b50baa.js',null,'823294.5b0fa20065.js','337632.e901b516df.js'],
    '26.1212.21740':['992177.4656e021a6.js','17382.99ca92fb1d.js','829970.1c7f37542e.js',null,'101555.9ab59e4dc1.js','153300.be72ce6b10.js'],
    '26.1209.41427':['992177.41761203ad.js','355475.604185835e.js','897228.632c8444fa.js',null,'688167.8c4d21496c.js','101307.721688009e.js'],
    '26.1204.51411':['992177.2cb5d39fab.js','402554.aa14975590.js','620656.1298e6f5b8.js','307320.a9436a8f07.js','681612.efa2ce9cc3.js'],
@@ -65,14 +71,20 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    const [id,hash]=chunk.split('.');
    assert.ok(loader.includes(`${id}:"${hash}"`));
   }
-  if(build21740 || loader.includes('APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST:')){
+  if(shortExports || loader.includes('APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST:')){
    const draftBridge=await readFile(new URL('../web/native-draft.js',import.meta.url),'utf8');
    assert.match(draftBridge,/keys\.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST/);
    assert.match(draftBridge,/existingWorkspace:\{projectId:project\.id,workspaceRoot:project\.workspaceRoot/);
-   assert.ok(loader.includes('app-server-project-id-by-legacy-project-id-by-host'));
-   if(build21740){
-    const composer=await factories('76875.5bbdb7c8fc.js');
-    assert.match(String(composer.z6Yf),/existingWorkspace\?\.projectId[\s\S]*existingWorkspaceRoot:/);
+   const projectState=build1215?await read(assets['25888.2a17f609e4.js']):loader;
+   assert.ok(projectState.includes('app-server-project-id-by-legacy-project-id-by-host'));
+   if(shortExports){
+    const composerChunk={
+     '26.1212.21740':'76875.5bbdb7c8fc.js',
+     '26.1215.22330':'126466.63080c3d34.js',
+     '26.1215.41732':'126466.db366e8d01.js',
+    }[version];
+    const composer=await factories(composerChunk);
+    assert.match(String(build1215?composer.SbRe:composer.z6Yf),/existingWorkspace\?\.projectId[\s\S]*existingWorkspaceRoot:/);
     assert.match(String(composer.HSUP),/existingWorkspaceRoot\?\?[\s\S]*activeWorkspaceRoot:\w+,cwd:/);
    }
   }
@@ -83,12 +95,12 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const transcript=await factories(transcriptChunk);
   assert.match(String(core.Q8aV),/activeProject:[\s\S]*freshDraft:[\s\S]*startNewConversation:[\w$]+/);
   assert.match(String(shared.OWtl),/"AppScope"/);
-  const directScope=build21740||build41427||version==='26.1204.51411';
-  if(build21740||build41427){
+  const directScope=shortExports||build41427||version==='26.1204.51411';
+  if(shortExports||build41427){
    for(const [chunk,module] of creationDependencies){
     assert.equal(typeof (await factories(chunk))[module],'function');
    }
-   if(build21740){
+   if(shortExports){
     assert.match(String(shared.UXNP),/n\("kCjN"\)[\s\S]*\.G\(e,\w+\.X,n\)/);
     assert.match(String(shared.kCjN),/G:\(\)=>function \w+\(t,n,\w+,[\s\S]*chain:n,resolve:\w+\.R/);
     assert.match(String(shared.DaNh),/familyBindings:new Map[\s\S]*value:\w+\.current\.chain/);
@@ -113,22 +125,25 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const scopedFocus=Boolean(projectChunk)||directScope||['26.1123.101703','26.1201.41126'].includes(version);
   const route=scopedFocus?shared.tSEg:core.Oj9r;
   if(scopedFocus){
-   const binding=String(route).match(/let ([\w$]+)=(?:\(0,[\w.]+\)|[\w.]+)\("RouteScope"/)?.[1];
+   const binding=String(route).match(/(?:let|,)\s*([\w$]+)=(?:\(0,[\w.]+\)|[\w.]+)\("RouteScope"/)?.[1];
    assert.ok(binding,'RouteScope token binding');
-   assert.ok(String(route).includes((build21740?'G:':'GD:')+binding));
+   assert.ok(String(route).includes((shortExports?'G:':'GD:')+binding));
   }else{
    assert.match(String(route),/GD:\(\)=>([\w$]+)[\s\S]*\b\1=\(0,[\w.]+\)\("RouteScope"/);
   }
-  if(!build21740&&!build41427)assert.match(String(core.tl5a),/qX:\(\)=>\w+\.qX/);
-  assert.match(String(shared.nlNF),build21740?/let \w+=e.get\((\w+)\);[\s\S]*t\?\.pathname[\s\S]*x:\1/:/backKey:\w+\.pathname[\s\S]*x2:\w+/);
-  assert.match(String(maintenance.eYlV),build21740?/kind:"creation"[\s\S]*N:async function[\s\S]*Unknown local project/:/kind:"creation"[\s\S]*Nw:async function[\s\S]*Unknown local project/);
+  if(!shortExports&&!build41427)assert.match(String(core.tl5a),/qX:\(\)=>\w+\.qX/);
+  assert.match(String(shared.nlNF),shortExports?/let \w+=e.get\((\w+)\);[\s\S]*t\?\.pathname[\s\S]*x:\1/:/backKey:\w+\.pathname[\s\S]*x2:\w+/);
+  const create=String(build1215?maintenance.A8df:maintenance.eYlV);
+  if(build1215){
+   assert.match(create,/N:\(\)=>(\w+)[\s\S]*async function \1\(\{scope:[\s\S]*Unknown local project/);
+  }else assert.match(create,build21740?/kind:"creation"[\s\S]*N:async function[\s\S]*Unknown local project/:/kind:"creation"[\s\S]*Nw:async function[\s\S]*Unknown local project/);
   const projectHelpers=projectChunk?await factories(projectChunk):maintenance;
-  assert.match(String(projectHelpers.f4th),build21740?/\.T\(\w+\.h6\.LOCAL_PROJECTS\)[\s\S]*\.CK\(\w+\)/:/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
+  assert.match(String(projectHelpers.f4th),shortExports?/\.T\(\w+\.h6\.LOCAL_PROJECTS\)[\s\S]*\.CK\(\w+\)/:/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
   if(host)assert.match(String(host.GaA7),/appServices:/);
-  assert.match(String(shared.RxZZ),build21740?/L:\(\)=>([\w$]+)[\s\S]*\$:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/:/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
+  assert.match(String(shared.RxZZ),shortExports?/L:\(\)=>([\w$]+)[\s\S]*\$:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/:/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
   if(directScope||version==='26.1201.41126'){
-   assert.ok(String(core.Wbxh).includes(build21740?'n("Y0tG")':build41427?'n("meUz")':directScope?'n("HYmQ")':'n("J6j4")'));
-   assert.match(String(maintenance.eYlV),/rootPath:\w+\.rootPath/);
+   assert.ok(String(core.Wbxh).includes(build1215?'n("wS3P")':build21740?'n("Y0tG")':build41427?'n("meUz")':directScope?'n("HYmQ")':'n("J6j4")'));
+   assert.match(create,/rootPath:\w+\.rootPath/);
    assert.match(String(projectHelpers.f4th),/rootPaths\.includes\(t\)/);
   }
   // Use the actual registration factory to confirm that the setter exposes the same
@@ -141,9 +156,9 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   };
   require.d=(target,bindings,values)=>Object.assign(target,values);
   transcript.JhHS({},exports,require);
-  const register=build21740?exports.c:exports.ch;
-  const focus=build21740?exports.m:exports.mL;
-  const awaitFocus=build21740?exports.Z:exports.Zg;
+  const register=shortExports?exports.c:exports.ch;
+  const focus=shortExports?exports.m:exports.mL;
+  const awaitFocus=shortExports?exports.Z:exports.Zg;
   let captured;
   if(directScope){
    let registered;
@@ -175,11 +190,13 @@ for(const [version,runtime] of builds)test(`${version} Dock waits for native set
  const calls=[],settings={};
  const userAgent=`Codex Desktop/${version} (Mac OS; arm64)`;
  const build21740=version==='26.1212.21740';
- const versionBridge=build21740||version==='26.1209.41427'?{desktopUserAgent:userAgent}:{getDesktopUserAgent:()=>userAgent};
+ const build1215=version.startsWith('26.1215.');
+ const shortExports=build21740||build1215;
+ const versionBridge=shortExports||version==='26.1209.41427'?{desktopUserAgent:userAgent}:{getDesktopUserAgent:()=>userAgent};
  const load=id=>({
   GaA7:{appServices:settings},
-  RxZZ:{[build21740?'L':'LA']:async({key})=>{calls.push(['read',key]);return 'codex-system';},
-        [build21740?'$':'cz']:async({key},value)=>calls.push(['write',key,value])},
+  RxZZ:{[shortExports?'L':'LA']:async({key})=>{calls.push(['read',key]);return 'codex-system';},
+        [shortExports?'$':'cz']:async({key},value)=>calls.push(['write',key,value])},
  })[id];
  load.m={GaA7:true,RxZZ:true};
  const run=refresh=>vm.runInNewContext(
