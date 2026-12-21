@@ -56,7 +56,7 @@ function nativeSourceModules(urls){
 }
 /* Reveal a registered source item through the installed transcript navigation API. */
 window.__projectNavigationRevealSource=async origin=>{
- const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea)\.js$/.test(n.src))?.src;
+ const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d)\.js$/.test(n.src))?.src;
  const load=entrance?(await import(entrance)).__webpack_require__:null;
  let primary,shared,registry;
  if(!load){
@@ -72,7 +72,7 @@ window.__projectNavigationRevealSource=async origin=>{
   if(load&&!primary){
    // The transcript registers the reveal handler when its route chunk mounts.
    if(!load.m.JhHS){await new Promise(resolve=>setTimeout(resolve,150));continue;}
-   const shortExports=/\/348410\.(?:bfe3bfaedb|5489b060c7|00c1bec4ea)\.js$/.test(entrance);
+   const shortExports=/\/348410\.(?:bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d)\.js$/.test(entrance);
    const build41427=entrance.endsWith('/348410.ea3d945f39.js');
    const scopedFocus=shortExports||build41427||/\/348410\.(?:35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689)\.js$/.test(entrance);
    const transcript=load('JhHS');

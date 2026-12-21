@@ -20,6 +20,7 @@ const builds=[
  ['26.1212.21740','348410.bfe3bfaedb.js','785732.4ce485c45f.js'],
  ['26.1215.22330','348410.5489b060c7.js','749749.7467f067ef.js'],
  ['26.1215.41732','348410.00c1bec4ea.js','749749.26d6a92a2e.js'],
+ ['26.1215.61830','348410.56251b834d.js','749749.6870f08d49.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -38,6 +39,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
    '26.1215.22330':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.214c9f7121.js',null,'823294.5b0fa20065.js','337632.2a5728e556.js'],
    '26.1215.41732':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.21c3b50baa.js',null,'823294.5b0fa20065.js','337632.e901b516df.js'],
+   '26.1215.61830':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.21c3b50baa.js',null,'823294.5b0fa20065.js','337632.e901b516df.js'],
    '26.1212.21740':['992177.4656e021a6.js','17382.99ca92fb1d.js','829970.1c7f37542e.js',null,'101555.9ab59e4dc1.js','153300.be72ce6b10.js'],
    '26.1209.41427':['992177.41761203ad.js','355475.604185835e.js','897228.632c8444fa.js',null,'688167.8c4d21496c.js','101307.721688009e.js'],
    '26.1204.51411':['992177.2cb5d39fab.js','402554.aa14975590.js','620656.1298e6f5b8.js','307320.a9436a8f07.js','681612.efa2ce9cc3.js'],
@@ -82,6 +84,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
      '26.1212.21740':'76875.5bbdb7c8fc.js',
      '26.1215.22330':'126466.63080c3d34.js',
      '26.1215.41732':'126466.db366e8d01.js',
+     '26.1215.61830':'126466.db366e8d01.js',
     }[version];
     const composer=await factories(composerChunk);
     assert.match(String(build1215?composer.SbRe:composer.z6Yf),/existingWorkspace\?\.projectId[\s\S]*existingWorkspaceRoot:/);

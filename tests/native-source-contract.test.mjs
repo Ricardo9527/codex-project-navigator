@@ -115,6 +115,7 @@ for(const [version,runtime,scopeModule,hostModule] of [
  ['21740','bfe3bfaedb','kCjN','Bl6U'],
  ['22330','5489b060c7','kCjN','Bl6U'],
  ['41732','00c1bec4ea','kCjN','Bl6U'],
+ ['61830','56251b834d','kCjN','Bl6U'],
 ])test(`${version} reveals a stored source through the native signal registry`,async()=>{
  const shortExports=scopeModule==='kCjN';
  const {default:vm}=await import('node:vm');

@@ -20,6 +20,7 @@ export function dockPreferenceExpression(value,{early=false,refresh=false}={}){
    ['26.1212.21740','348410.bfe3bfaedb.js','L','$'],
    ['26.1215.22330','348410.5489b060c7.js','L','$'],
    ['26.1215.41732','348410.00c1bec4ea.js','L','$'],
+   ['26.1215.61830','348410.56251b834d.js','L','$'],
   ])}.find(([version])=>userAgent?.startsWith('Codex Desktop/'+version+' '));
   if(runtimeModule){
    const [,entry,readExport='LA',writeExport='cz']=runtimeModule;

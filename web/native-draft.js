@@ -100,7 +100,7 @@
   const {V:rpcForHost}=load('Dgwo');
   const runtime=entrance.split('/').at(-1);
   const build21740=runtime==='348410.bfe3bfaedb.js';
-  const build1215=runtime==='348410.5489b060c7.js'||runtime==='348410.00c1bec4ea.js';
+  const build1215=['348410.5489b060c7.js','348410.00c1bec4ea.js','348410.56251b834d.js'].includes(runtime);
   const shortExports=build21740||build1215;
   const build41427=runtime==='348410.ea3d945f39.js';
   const directScope=build41427||runtime==='348410.9d4100e689.js';
@@ -136,7 +136,7 @@
   };
  }
  window.__projectNavigationPrepareDraft=async ({project,context,cardId,cardTitle,nativeProjectId,prompt,kind,maintenanceContextWindows,reuseThreadId})=>{
-  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea)\.js$/.test(n.src))?.src;
+  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d)\.js$/.test(n.src))?.src;
   let shared,draft,create,projects,readMapping;
   if(entrance){
    ({shared,draft,create,projects,readMapping}=await bundledDraftActions(entrance,kind,reuseThreadId));
