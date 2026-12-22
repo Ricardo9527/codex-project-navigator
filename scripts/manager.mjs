@@ -102,8 +102,17 @@ while(!stopped){
       for(const [id,c] of clients){if(!nativeTargets.some(t=>t.id===id)||c.socket.readyState!==WebSocket.OPEN){c.close();clients.delete(id);}}
       for(const target of nativeTargets){
         const client=clients.get(target.id);
-        if(!client)await connect(target);
-        else if(!await client.evaluate('Boolean(window.__codexLibrary?.ping())'))await mount(client);
+        if(client){
+          try{
+            if(!await client.evaluate('Boolean(window.__codexLibrary?.ping())'))await mount(client);
+            continue;
+          }catch(error){
+            clients.delete(target.id);
+            client.close();
+            log('正在恢复连接：'+error.message);
+          }
+        }
+        await connect(target);
       }
       log('Codex 项目资料库已接入。');
       await consumeNativeDrafts(root,(payload,request)=>runSingleDraftTrial(root,payload,request,async value=>{
