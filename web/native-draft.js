@@ -96,18 +96,19 @@
  }
  async function bundledDraftActions(entrance,kind,reuseThreadId){
   const {__webpack_require__:load}=await import(entrance);
-  const {u:appScope}=load('OWtl');
-  const {V:rpcForHost}=load('Dgwo');
   const runtime=entrance.split('/').at(-1);
+  const build42203=runtime==='348410.4f8ee088ab.js';
+  const {u:appScope}=load(build42203?'K9HU':'OWtl');
+  const {V:rpcForHost}=load(build42203?'tR6j':'Dgwo');
   const build21740=runtime==='348410.bfe3bfaedb.js';
   const build1215=['348410.5489b060c7.js','348410.00c1bec4ea.js','348410.56251b834d.js'].includes(runtime);
-  const shortExports=build21740||build1215;
+  const shortExports=build21740||build1215||build42203;
   const build41427=runtime==='348410.ea3d945f39.js';
   const directScope=build41427||runtime==='348410.9d4100e689.js';
-  const scopeSupport=shortExports?{scopeFromFrame:load('kCjN').G}:
+  const scopeSupport=shortExports?{scopeFromFrame:load(build42203?'Tipu':'kCjN').G}:
    directScope?{scopeFromFrame:load(build41427?'oRPZ':'Af2Q').GB}:{n7t:load('Nmf8').T};
   if(kind==='maintenance'&&!reuseThreadId){
-   const chunks=build1215?[992177,337632,273463]:{
+   const chunks=build42203?[509236]:build1215?[992177,337632,273463]:{
     '348410.1a97dde15f.js':[783456,475196],
     '348410.374a9b8f98.js':[992177,559929],
     '348410.35ea11b6a0.js':[992177,817302,519443],
@@ -120,14 +121,14 @@
    }[runtime]??[783456,497066];
    await Promise.all(chunks.map(id=>load.e(id)));
   }
-  const catalog=load(build1215?'wS3P':build21740?'Y0tG':build41427?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
+  const catalog=load(build42203?'zi5V':build1215?'wS3P':build21740?'Y0tG':build41427?'meUz':directScope?'HYmQ':runtime==='348410.747e20d74f.js'?'J6j4':'DBCl');
   const keys=shortExports?catalog.h6:catalog.Q2Y;
-  const readState=load('Wbxh')[shortExports?'T':'Ts'];
+  const readState=load(build42203?'UDwz':'Wbxh')[shortExports?'T':'Ts'];
   const mappingKey=keys.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST;
   return {
    shared:{dJt:appScope,lJt:rpcForHost,...scopeSupport},
-   draft:load('Q8aV').startNewConversation,
-   create:kind==='maintenance'&&!reuseThreadId?load(build1215?'A8df':'eYlV')[shortExports?'N':'Nw']:undefined,
+   draft:load(build42203?'eOnB':'Q8aV').startNewConversation,
+   create:kind==='maintenance'&&!reuseThreadId?load(build42203?'efTH':build1215?'A8df':'eYlV')[shortExports?'N':'Nw']:undefined,
    readMapping:mappingKey?async ()=>(await readState(mappingKey)).value:undefined,
    projects:async ()=>{
     const {value}=await readState(keys.LOCAL_PROJECTS);
@@ -136,7 +137,7 @@
   };
  }
  window.__projectNavigationPrepareDraft=async ({project,context,cardId,cardTitle,nativeProjectId,prompt,kind,maintenanceContextWindows,reuseThreadId})=>{
-  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d)\.js$/.test(n.src))?.src;
+  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d|4f8ee088ab)\.js$/.test(n.src))?.src;
   let shared,draft,create,projects,readMapping;
   if(entrance){
    ({shared,draft,create,projects,readMapping}=await bundledDraftActions(entrance,kind,reuseThreadId));

@@ -21,13 +21,14 @@ export function dockPreferenceExpression(value,{early=false,refresh=false}={}){
    ['26.1215.22330','348410.5489b060c7.js','L','$'],
    ['26.1215.41732','348410.00c1bec4ea.js','L','$'],
    ['26.1215.61830','348410.56251b834d.js','L','$'],
+   ['26.1218.42203','348410.4f8ee088ab.js','L','$','J3me','U8qn'],
   ])}.find(([version])=>userAgent?.startsWith('Codex Desktop/'+version+' '));
   if(runtimeModule){
-   const [,entry,readExport='LA',writeExport='cz']=runtimeModule;
+   const [,entry,readExport='LA',writeExport='cz',hostModule='GaA7',settingsModule='RxZZ']=runtimeModule;
    if(document.readyState!=='complete'||!document.querySelector('[data-app-shell-main-surface],nav[data-app-navigation-rail]'))return false;
    const {__webpack_require__:load}=await import('app://-/assets/'+entry);
-   if(!load.m.GaA7||!load('GaA7').appServices?.settings||!load.m.RxZZ)return false;
-   const {[readExport]:read,[writeExport]:write}=load('RxZZ');
+   if(!load.m[hostModule]||!load(hostModule).appServices?.settings||!load.m[settingsModule])return false;
+   const {[readExport]:read,[writeExport]:write}=load(settingsModule);
    if(${refresh}||await read({key})!==value)await write({key},value);
    return true;
   }

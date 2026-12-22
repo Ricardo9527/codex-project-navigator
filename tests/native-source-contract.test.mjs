@@ -116,8 +116,10 @@ for(const [version,runtime,scopeModule,hostModule] of [
  ['22330','5489b060c7','kCjN','Bl6U'],
  ['41732','00c1bec4ea','kCjN','Bl6U'],
  ['61830','56251b834d','kCjN','Bl6U'],
+ ['42203','4f8ee088ab','Tipu','LRsl'],
 ])test(`${version} reveals a stored source through the native signal registry`,async()=>{
- const shortExports=scopeModule==='kCjN';
+ const build42203=version==='42203';
+ const shortExports=scopeModule==='kCjN'||build42203;
  const {default:vm}=await import('node:vm');
  const source=await readFile(new URL('../web/native-source.js',import.meta.url),'utf8');
  const origin={threadId:'thread',turnId:'turn',itemId:'assistant-output'};
@@ -155,15 +157,15 @@ for(const [version,runtime,scopeModule,hostModule] of [
    assert.equal(node,frame);
    return scope;
   }},
-  tSEg:{[shortExports?'G':'GD']:routeToken},
-  JhHS:{
+  [build42203?'HDKH':'tSEg']:{[shortExports?'G':'GD']:routeToken},
+  [build42203?'qha8':'JhHS']:{
    [shortExports?'c':'ch'](scoped,key,handler){scoped.resolve(registry,key).set(handler);},
    [shortExports?'m':'mL']:()=>false,
    [shortExports?'Z':'Zg'](doc,id){assert.equal(doc,document);return didReveal&&id===origin.itemId;},
   },
-  Dgwo:{V(actualScope,hostId){assert.equal(actualScope,scope);assert.equal(hostId,'local');return rpc;}},
+  [build42203?'tR6j':'Dgwo']:{V(actualScope,hostId){assert.equal(actualScope,scope);assert.equal(hostId,'local');return rpc;}},
   [hostModule]:{[shortExports?'q':'qX']:host},
-  nlNF:{[shortExports?'x':'x2']:location},
+  [build42203?'HQ5u':'nlNF']:{[shortExports?'x':'x2']:location},
  };
  const load=id=>{assert.ok(modules[id],id);return modules[id];};
  load.m=modules;
