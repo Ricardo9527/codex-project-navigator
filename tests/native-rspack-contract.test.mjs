@@ -22,6 +22,7 @@ const builds=[
  ['26.1215.41732','348410.00c1bec4ea.js','749749.26d6a92a2e.js'],
  ['26.1215.61830','348410.56251b834d.js','749749.6870f08d49.js'],
  ['26.1218.42203','348410.4f8ee088ab.js','509236.8d4d50043d.js'],
+ ['26.1218.51550','348410.4edb6f9e22.js','509236.9d5822ab29.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -35,10 +36,11 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const [version,runtime,coreChunk]=build;
   const build21740=version==='26.1212.21740';
   const build1215=version.startsWith('26.1215.');
-  const build42203=version==='26.1218.42203';
-  const shortExports=build21740||build1215||build42203;
+  const build1218=version.startsWith('26.1218.');
+  const shortExports=build21740||build1215||build1218;
   const build41427=version==='26.1209.41427';
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
+   '26.1218.51550':[null,'509236.9d5822ab29.js','182679.127b0c668f.js',null,'509236.9d5822ab29.js'],
    '26.1218.42203':[null,'509236.8d4d50043d.js','182679.594c9523ce.js',null,'509236.8d4d50043d.js'],
    '26.1215.22330':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.214c9f7121.js',null,'823294.5b0fa20065.js','337632.2a5728e556.js'],
    '26.1215.41732':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.21c3b50baa.js',null,'823294.5b0fa20065.js','337632.e901b516df.js'],
@@ -80,11 +82,12 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    const draftBridge=await readFile(new URL('../web/native-draft.js',import.meta.url),'utf8');
    assert.match(draftBridge,/keys\.APP_SERVER_PROJECT_ID_BY_LEGACY_PROJECT_ID_BY_HOST/);
    assert.match(draftBridge,/existingWorkspace:\{projectId:project\.id,workspaceRoot:project\.workspaceRoot/);
-   const projectState=build42203?await read(assets['446058.9c86ee8e7d.js']):build1215?await read(assets['25888.2a17f609e4.js']):loader;
+   const projectState=build1218?await read(assets['446058.9c86ee8e7d.js']):build1215?await read(assets['25888.2a17f609e4.js']):loader;
    assert.ok(projectState.includes('app-server-project-id-by-legacy-project-id-by-host'));
-   if(build42203){
-    const composer=await factories('774610.9b3969f943.js');
-    assert.match(String(composer.ygri),/\?\.existingWorkspace[\s\S]*\?\.projectId[\s\S]*existingWorkspaceRoot:/);
+   if(build1218){
+    const build51550=version==='26.1218.51550';
+    const composer=await factories(build51550?'647747.79f6dafb28.js':'774610.9b3969f943.js');
+    assert.match(String(build51550?composer.xfuo:composer.ygri),/\?\.existingWorkspace[\s\S]*\?\.projectId[\s\S]*existingWorkspaceRoot:/);
     assert.match(String(composer.Lv4t),/existingWorkspaceRoot\?\?[\s\S]*activeWorkspaceRoot:\w+,cwd:/);
    }else if(shortExports){
     const composerChunk={
@@ -103,14 +106,14 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const host=hostChunk?await factories(hostChunk):null;
   const maintenance=creation===coreChunk?core:await factories(creation);
   const transcript=transcriptChunk===coreChunk?core:await factories(transcriptChunk);
-  assert.match(String(build42203?core.eOnB:core.Q8aV),/activeProject:[\s\S]*freshDraft:[\s\S]*startNewConversation:[\w$]+/);
-  assert.match(String(build42203?shared.K9HU:shared.OWtl),/"AppScope"/);
+  assert.match(String(build1218?core.eOnB:core.Q8aV),/activeProject:[\s\S]*freshDraft:[\s\S]*startNewConversation:[\w$]+/);
+  assert.match(String(build1218?shared.K9HU:shared.OWtl),/"AppScope"/);
   const directScope=shortExports||build41427||version==='26.1204.51411';
   if(shortExports||build41427){
    for(const [chunk,module] of creationDependencies){
     assert.equal(typeof (await factories(chunk))[module],'function');
    }
-   if(build42203){
+   if(build1218){
     assert.match(String(shared.VcGF),/n\("Tipu"\)[\s\S]*\.G\(e,\w+\.X,n\)/);
     assert.match(String(shared.Tipu),/G:\(\)=>function \w+\(t,n,\w+,[\s\S]*chain:n,resolve:\w+\.R/);
     assert.match(String(shared.MixP),/familyBindings:new Map/);
@@ -129,16 +132,16 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
     assert.match(String(core.Bl6U),/qX:\(\)=>\w+\.qX/);
     assert.match(String(core.ds4y),/qX:\w+/);
    }
-   assert.match(loader,build42203?/J3me\(\w+,\w+,\w+\)\{[^}]*appServices:/:/GaA7\(\w+,\w+,\w+\)\{[^}]*appServices:/);
+   assert.match(loader,build1218?/J3me\(\w+,\w+,\w+\)\{[^}]*appServices:/:/GaA7\(\w+,\w+,\w+\)\{[^}]*appServices:/);
   }else if(directScope){
    assert.match(String(shared.Af2Q),/GB:\(\)=>\w+\.G/);
    assert.match(String(shared.kCjN),/G:\(\)=>function \w+\(t,n,a,[\s\S]*chain:n,resolve:\w+\.RM[\s\S]*node:a/);
   }else{
    assert.match(String(shared.Nmf8),/resolve:[\s\S]*familyBindings\.get/);
   }
-  assert.match(String(build42203?shared.tR6j:directScope?shared.Dgwo:core.Dgwo),/V:function[\s\S]*\.forHost\(/);
+  assert.match(String(build1218?shared.tR6j:directScope?shared.Dgwo:core.Dgwo),/V:function[\s\S]*\.forHost\(/);
   const scopedFocus=Boolean(projectChunk)||directScope||['26.1123.101703','26.1201.41126'].includes(version);
-  const route=build42203?shared.HDKH:scopedFocus?shared.tSEg:core.Oj9r;
+  const route=build1218?shared.HDKH:scopedFocus?shared.tSEg:core.Oj9r;
   if(scopedFocus){
    const binding=String(route).match(/(?:let|,)\s*([\w$]+)=(?:\(0,[\w.]+\)|[\w.]+)\("RouteScope"/)?.[1];
    assert.ok(binding,'RouteScope token binding');
@@ -147,19 +150,19 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    assert.match(String(route),/GD:\(\)=>([\w$]+)[\s\S]*\b\1=\(0,[\w.]+\)\("RouteScope"/);
   }
   if(!shortExports&&!build41427)assert.match(String(core.tl5a),/qX:\(\)=>\w+\.qX/);
-  assert.match(String(build42203?shared.HQ5u:shared.nlNF),shortExports?/let \w+=e.get\((\w+)\);[\s\S]*t\?\.pathname[\s\S]*x:\1/:/backKey:\w+\.pathname[\s\S]*x2:\w+/);
-  const create=String(build42203?maintenance.efTH:build1215?maintenance.A8df:maintenance.eYlV);
-  if(build1215||build42203){
+  assert.match(String(build1218?shared.HQ5u:shared.nlNF),shortExports?/let \w+=e.get\((\w+)\);[\s\S]*t\?\.pathname[\s\S]*x:\1/:/backKey:\w+\.pathname[\s\S]*x2:\w+/);
+  const create=String(build1218?maintenance.efTH:build1215?maintenance.A8df:maintenance.eYlV);
+  if(build1215||build1218){
    assert.match(create,/N:\(\)=>(\w+)[\s\S]*async function \1\(\{scope:[\s\S]*Unknown local project/);
   }else assert.match(create,build21740?/kind:"creation"[\s\S]*N:async function[\s\S]*Unknown local project/:/kind:"creation"[\s\S]*Nw:async function[\s\S]*Unknown local project/);
   const projectHelpers=projectChunk?await factories(projectChunk):maintenance;
-  assert.match(String(build42203?projectHelpers.o9Oe:projectHelpers.f4th),shortExports?/\.T\(\w+\.h6\.LOCAL_PROJECTS\)[\s\S]*\.CK\(\w+\)/:/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
+  assert.match(String(build1218?projectHelpers.o9Oe:projectHelpers.f4th),shortExports?/\.T\(\w+\.h6\.LOCAL_PROJECTS\)[\s\S]*\.CK\(\w+\)/:/\.Ts\)\(\w+\.Q2Y\.LOCAL_PROJECTS\)[\s\S]*\.b9\)\(\w+\)/);
   if(host)assert.match(String(host.GaA7),/appServices:/);
-  assert.match(String(build42203?shared.U8qn:shared.RxZZ),shortExports?/L:\(\)=>([\w$]+)[\s\S]*\$:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/:/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
+  assert.match(String(build1218?shared.U8qn:shared.RxZZ),shortExports?/L:\(\)=>([\w$]+)[\s\S]*\$:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/:/LA:\(\)=>([\w$]+)[\s\S]*cz:\(\)=>([\w$]+)[\s\S]*async function \1\(e\)[\s\S]*settings\.read\(e.key\)[\s\S]*async function \2\(e,t\)[\s\S]*settings\.write\(e.key,t\)/);
   if(directScope||version==='26.1201.41126'){
-   assert.ok(String(build42203?core.UDwz:core.Wbxh).includes(build42203?'n("zi5V")':build1215?'n("wS3P")':build21740?'n("Y0tG")':build41427?'n("meUz")':directScope?'n("HYmQ")':'n("J6j4")'));
+   assert.ok(String(build1218?core.UDwz:core.Wbxh).includes(build1218?'n("zi5V")':build1215?'n("wS3P")':build21740?'n("Y0tG")':build41427?'n("meUz")':directScope?'n("HYmQ")':'n("J6j4")'));
    assert.match(create,/rootPath:\w+\.rootPath/);
-   assert.match(String(build42203?projectHelpers.o9Oe:projectHelpers.f4th),/rootPaths\.includes\(t\)/);
+   assert.match(String(build1218?projectHelpers.o9Oe:projectHelpers.f4th),/rootPaths\.includes\(t\)/);
   }
   // Use the actual registration factory to confirm that the setter exposes the same
   // atom the transcript uses, and the capture never writes to a real scope.
@@ -170,7 +173,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    return {bD:makeRegistry,OP:makeRegistry,$:makeRegistry};
   };
   require.d=(target,bindings,values)=>Object.assign(target,values);
-  (build42203?transcript.qha8:transcript.JhHS)({},exports,require);
+  (build1218?transcript.qha8:transcript.JhHS)({},exports,require);
   const register=shortExports?exports.c:exports.ch;
   const focus=shortExports?exports.m:exports.mL;
   const awaitFocus=shortExports?exports.Z:exports.Zg;
@@ -206,10 +209,10 @@ for(const [version,runtime] of builds)test(`${version} Dock waits for native set
  const userAgent=`Codex Desktop/${version} (Mac OS; arm64)`;
  const build21740=version==='26.1212.21740';
  const build1215=version.startsWith('26.1215.');
- const build42203=version==='26.1218.42203';
- const shortExports=build21740||build1215||build42203;
- const hostModule=build42203?'J3me':'GaA7';
- const settingsModule=build42203?'U8qn':'RxZZ';
+ const build1218=version.startsWith('26.1218.');
+ const shortExports=build21740||build1215||build1218;
+ const hostModule=build1218?'J3me':'GaA7';
+ const settingsModule=build1218?'U8qn':'RxZZ';
  const versionBridge=shortExports||version==='26.1209.41427'?{desktopUserAgent:userAgent}:{getDesktopUserAgent:()=>userAgent};
  const load=id=>({
   [hostModule]:{appServices:settings},
