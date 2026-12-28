@@ -97,7 +97,7 @@
  async function bundledDraftActions(entrance,kind,reuseThreadId){
   const {__webpack_require__:load}=await import(entrance);
   const runtime=entrance.split('/').at(-1);
-  const build1218=runtime==='348410.4f8ee088ab.js'||runtime==='348410.4edb6f9e22.js';
+  const build1218=['348410.4f8ee088ab.js','348410.4edb6f9e22.js','348410.34f6a0c3c7.js'].includes(runtime);
   const {u:appScope}=load(build1218?'K9HU':'OWtl');
   const {V:rpcForHost}=load(build1218?'tR6j':'Dgwo');
   const build21740=runtime==='348410.bfe3bfaedb.js';
@@ -137,7 +137,7 @@
   };
  }
  window.__projectNavigationPrepareDraft=async ({project,context,cardId,cardTitle,nativeProjectId,prompt,kind,maintenanceContextWindows,reuseThreadId})=>{
-  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d|4f8ee088ab|4edb6f9e22)\.js$/.test(n.src))?.src;
+  const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d|4f8ee088ab|4edb6f9e22|34f6a0c3c7)\.js$/.test(n.src))?.src;
   let shared,draft,create,projects,readMapping;
   if(entrance){
    ({shared,draft,create,projects,readMapping}=await bundledDraftActions(entrance,kind,reuseThreadId));

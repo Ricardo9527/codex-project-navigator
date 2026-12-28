@@ -56,9 +56,9 @@ function nativeSourceModules(urls){
 }
 /* Reveal a registered source item through the installed transcript navigation API. */
 window.__projectNavigationRevealSource=async origin=>{
- const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d|4f8ee088ab|4edb6f9e22)\.js$/.test(n.src))?.src;
+ const entrance=[...document.querySelectorAll('script[type="module"]')].find(n=>/\/assets\/348410\.(?:46c6a64506|fcfef000d0|1a97dde15f|374a9b8f98|35ea11b6a0|f0081c7d18|edd33fd3e8|747e20d74f|9d4100e689|ea3d945f39|bfe3bfaedb|5489b060c7|00c1bec4ea|56251b834d|4f8ee088ab|4edb6f9e22|34f6a0c3c7)\.js$/.test(n.src))?.src;
  const load=entrance?(await import(entrance)).__webpack_require__:null;
- const build1218=/\/348410\.(?:4f8ee088ab|4edb6f9e22)\.js$/.test(entrance);
+ const build1218=/\/348410\.(?:4f8ee088ab|4edb6f9e22|34f6a0c3c7)\.js$/.test(entrance);
  let primary,shared,registry;
  if(!load){
   const urls=[...document.querySelectorAll('link[rel="modulepreload"]')].map(n=>n.href);

@@ -23,6 +23,7 @@ const builds=[
  ['26.1215.61830','348410.56251b834d.js','749749.6870f08d49.js'],
  ['26.1218.42203','348410.4f8ee088ab.js','509236.8d4d50043d.js'],
  ['26.1218.51550','348410.4edb6f9e22.js','509236.9d5822ab29.js'],
+ ['26.1218.102019','348410.34f6a0c3c7.js','509236.6d399853fc.js'],
 ];
 
 test('Supported Rspack package exposes the native draft, maintenance, transcript and Dock contracts',async t=>{
@@ -41,6 +42,7 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
   const build41427=version==='26.1209.41427';
   const [prerequisite,creation,sharedChunk,hostChunk,transcriptChunk,projectChunk]={
    '26.1218.51550':[null,'509236.9d5822ab29.js','182679.127b0c668f.js',null,'509236.9d5822ab29.js'],
+   '26.1218.102019':[null,'509236.6d399853fc.js','182679.3d3ec8027c.js',null,'509236.6d399853fc.js'],
    '26.1218.42203':[null,'509236.8d4d50043d.js','182679.594c9523ce.js',null,'509236.8d4d50043d.js'],
    '26.1215.22330':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.214c9f7121.js',null,'823294.5b0fa20065.js','337632.2a5728e556.js'],
    '26.1215.41732':['992177.b79346cc25.js','273463.5efb95ecce.js','245081.21c3b50baa.js',null,'823294.5b0fa20065.js','337632.e901b516df.js'],
@@ -85,9 +87,9 @@ test('Supported Rspack package exposes the native draft, maintenance, transcript
    const projectState=build1218?await read(assets['446058.9c86ee8e7d.js']):build1215?await read(assets['25888.2a17f609e4.js']):loader;
    assert.ok(projectState.includes('app-server-project-id-by-legacy-project-id-by-host'));
    if(build1218){
-    const build51550=version==='26.1218.51550';
-    const composer=await factories(build51550?'647747.79f6dafb28.js':'774610.9b3969f943.js');
-    assert.match(String(build51550?composer.xfuo:composer.ygri),/\?\.existingWorkspace[\s\S]*\?\.projectId[\s\S]*existingWorkspaceRoot:/);
+    const latestComposer=version!=='26.1218.42203';
+    const composer=await factories(latestComposer?'647747.79f6dafb28.js':'774610.9b3969f943.js');
+    assert.match(String(latestComposer?composer.xfuo:composer.ygri),/\?\.existingWorkspace[\s\S]*\?\.projectId[\s\S]*existingWorkspaceRoot:/);
     assert.match(String(composer.Lv4t),/existingWorkspaceRoot\?\?[\s\S]*activeWorkspaceRoot:\w+,cwd:/);
    }else if(shortExports){
     const composerChunk={

@@ -118,6 +118,7 @@ for(const [version,runtime,scopeModule,hostModule] of [
  ['61830','56251b834d','kCjN','Bl6U'],
  ['42203','4f8ee088ab','Tipu','LRsl'],
  ['51550','4edb6f9e22','Tipu','LRsl'],
+ ['102019','34f6a0c3c7','Tipu','LRsl'],
 ])test(`${version} reveals a stored source through the native signal registry`,async()=>{
  const build1218=scopeModule==='Tipu';
  const shortExports=scopeModule==='kCjN'||build1218;
