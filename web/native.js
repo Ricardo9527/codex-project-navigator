@@ -1,7 +1,7 @@
 /* Main-content mounting adapted from dashi-taskboard's findPageHost approach.
    The catalog uses a ShadowRoot and CDP binding, retaining Codex's content CSP. */
 (() => {
-  const VERSION='2.5.0';
+  const VERSION='2.5.1';
   const memory=(window.__projectNavigationMemory||={last:null});
   const restoredProject=window.__codexLibrary?.projectId;
   window.__projectHubDetach?.();
@@ -72,12 +72,20 @@
     view=window.mountLibrary(root,{request:config.request,initialState,chooseProject:!projectId,mountComposer:settings=>window.mountLibraryNativeComposer({host:page,...settings}),mountControl:settings=>window.mountLibraryNativeControl({host:page,...settings}),projectId:projectId==='all'?undefined:projectId,projectName,onClose:close,onProject:project=>{activeProject=project.id;if(headerLabel)headerLabel.textContent=project.name+' · 项目导航';}});
     root.querySelector('input')?.focus();
   }
+  function sidebarProjectId(row){
+    if(row.dataset.sidebarProjectMode==='chatgpt')return row.dataset.sidebarLinkedProjectId;
+    const identity=row.matches('[data-app-action-sidebar-project-id]')?row:row.querySelector('[data-app-action-sidebar-project-id]');
+    return identity?.getAttribute('data-app-action-sidebar-project-id');
+  }
   function add(parent,id){
     const b=document.createElement('button');b.type='button';b.dataset.libraryEntry=id||'all';
     b.title=id?'打开项目导航主页':'项目导航 · 回到上次位置';b.setAttribute('aria-label',b.title);b.innerHTML=window.libraryIcon('navigation');
     b.addEventListener('click',async e=>{
-      e.preventDefault();e.stopPropagation();b.disabled=true;
-      try{await config.request('openNavigation',id?{projectId:id}:{});}
+      e.preventDefault();e.stopPropagation();
+      const projectId=id&&sidebarProjectId(parent);
+      if(id&&!projectId)return;
+      b.disabled=true;
+      try{await config.request('openNavigation',projectId?{projectId}:{});}
       catch(error){
         const notice=document.createElement('div');notice.setAttribute('role','alert');notice.style.cssText='position:fixed;right:24px;top:60px;z-index:99999;padding:14px;background:var(--color-token-main-surface-primary,#24272b);color:var(--color-token-foreground,#eee);border:1px solid #666;border-radius:10px;max-width:380px';notice.textContent=error.message;
         const dismiss=document.createElement('button');dismiss.textContent='关闭';dismiss.onclick=()=>notice.remove();notice.append(dismiss);document.body.append(notice);
@@ -89,8 +97,7 @@
     if(disposed)return;observer.disconnect();
     for(const b of buttons)if(!b.isConnected)buttons.delete(b);
     for(const row of document.querySelectorAll('[data-app-action-sidebar-project-row]')){
-      const identity=row.matches('[data-app-action-sidebar-project-id]')?row:row.querySelector('[data-app-action-sidebar-project-id]');
-      const id=identity?.getAttribute('data-app-action-sidebar-project-id');
+      const id=sidebarProjectId(row);
       const b=row.querySelector('[data-library-entry]');
       if(b&&b.dataset.libraryEntry!==id){b.remove();buttons.delete(b);}
       if(id&&!row.querySelector('[data-library-entry]'))add(row,id);
@@ -104,7 +111,10 @@
     }
     if(page&&(!page.isConnected||host!==pageHost()))close();
     else if(page)isolate();
-    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-app-action-sidebar-project-id','data-app-shell-workspace-layout','data-app-shell-right-panel-full-width','data-app-shell-active-page']});
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:[
+      'data-app-action-sidebar-project-id','data-sidebar-project-mode','data-sidebar-linked-project-id',
+      'data-app-shell-workspace-layout','data-app-shell-right-panel-full-width','data-app-shell-active-page'
+    ]});
   }
   function navigation(e){
     if(!page||e.target.closest('[data-library-entry]')||e.composedPath().includes(page))return;
